@@ -5,6 +5,39 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Family Web — Dashboard</title>
   <link rel="stylesheet" href="./css/style.css" />
+  <style>
+    .stage-tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 0.75rem 0 1rem;
+    }
+
+    .stage-tabs-bar button {
+      flex: 0 1 auto;
+      padding: 0.5rem 0.85rem;
+      font-size: 0.88rem;
+      line-height: 1.25;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 600px) {
+      .stage-tabs-bar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+      }
+
+      .stage-tabs-bar button {
+        width: 100%;
+        white-space: normal;
+        text-align: center;
+        padding: 0.55rem 0.65rem;
+        font-size: 0.82rem;
+      }
+    }
+  </style>
 </head>
 <body>
   <header id="topbar">
@@ -44,7 +77,7 @@
         <div id="member-profile-details"></div>
 
         <h4>Member Documents</h4>
-        <div id="member-doc-stage-tabs" role="tablist"></div>
+        <div id="member-doc-stage-tabs" class="stage-tabs-bar" role="tablist"></div>
         <div id="member-documents-list"></div>
       </div>
     </section>
@@ -59,7 +92,7 @@
         <div id="other-member-info"></div>
 
         <h4>Member Documents</h4>
-        <div id="other-member-doc-stage-tabs" role="tablist"></div>
+        <div id="other-member-doc-stage-tabs" class="stage-tabs-bar" role="tablist"></div>
         <div id="other-member-docs-list"></div>
       </div>
     </section>
@@ -116,7 +149,7 @@
     <!-- My Documents Tab (Member Education Stage Tabs + View / Download / Update / Delete) -->
     <section id="my-documents-section" hidden>
       <h2>My Documents</h2>
-      <div id="my-doc-stage-tabs" role="tablist"></div>
+      <div id="my-doc-stage-tabs" class="stage-tabs-bar" role="tablist"></div>
       <div id="my-documents-stage-list"></div>
       <input type="file" id="doc-replace-file-input" hidden />
     </section>
@@ -325,6 +358,30 @@
       let nameUnlockedForEdit = !currentUser?.name;
       let avatarUnlockedForEdit = !currentUser?.avatarUrl;
 
+      function resolveMemberEducationLevelId(member, docs = []) {
+        const directLevel =
+          member?.educationLevel ||
+          member?.profile?.educationLevel ||
+          member?.education_level ||
+          "";
+
+        if (directLevel && EDUCATION_LEVELS.some((l) => l.id === directLevel)) {
+          return directLevel;
+        }
+
+        const docRanks = docs
+          .map((d) => EDUCATION_LEVELS.find((l) => l.id === d.stageId)?.rank || 0)
+          .filter((r) => r > 0);
+
+        if (docRanks.length) {
+          const maxRank = Math.max(...docRanks);
+          const highestLevel = EDUCATION_LEVELS.find((l) => l.rank === maxRank);
+          if (highestLevel) return highestLevel.id;
+        }
+
+        return EDUCATION_LEVELS[0]?.id || "primary";
+      }
+
       function getEducationLabel(levelId) {
         if (levelId === "adult_18_plus" || levelId === "civil_records" || levelId === "identity") {
           return "18+ Identity & Civil Records";
@@ -350,7 +407,7 @@
           addStage("adult_18_plus", "18+ Identity & Civil Records");
         }
 
-        const levelId = member?.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
+        const levelId = resolveMemberEducationLevelId(member, docs);
         const selectedLevel =
           EDUCATION_LEVELS.find((l) => l.id === levelId) || EDUCATION_LEVELS[0];
 
@@ -800,14 +857,16 @@
           .map((m) => {
             const statusText = m.hasAccess ? "Approved" : "Pending";
             const otherProfAllowed = Boolean(m.canEditOtherProfiles);
+            const memberDocs = appMod.getDocumentsForTab("all", m.id) || [];
+            const resolvedEduId = resolveMemberEducationLevelId(m, memberDocs);
             return `
               <div class="member-row">
                 <div>
                   <strong>${m.name || "Unnamed Member"}</strong> (@${m.username || "—"})
                   <div class="member-meta">
                     Relation: <strong>${m.profile?.relation || "—"}</strong> |
-                    Status: <strong>${statusText}</strong> |
-                    Edit Other Profiles: <strong>${otherProfAllowed ? "Allowed" : "No"}</strong>
+                    Education: <strong>${getEducationLabel(resolvedEduId)}</strong> |
+                    Status: <strong>${statusText}</strong>
                   </div>
                 </div>
                 <div class="member-actions">
@@ -845,6 +904,9 @@
           return;
         }
 
+        const docs = appMod.getDocumentsForTab("all", member.id) || [];
+        const resolvedEduId = resolveMemberEducationLevelId(member, docs);
+
         memberProfilePanel.hidden = false;
         memberProfileHeading.textContent = `${member.name || "Member"} — Profile`;
 
@@ -855,7 +917,7 @@
               <p><strong>Name:</strong> ${member.name || "—"}</p>
               <p><strong>Username:</strong> ${member.username || "—"}</p>
               <p><strong>Relation:</strong> ${member.profile?.relation || "—"}</p>
-              <p><strong>Education:</strong> ${getEducationLabel(member.educationLevel)}</p>
+              <p><strong>Education:</strong> ${getEducationLabel(resolvedEduId)}</p>
               <p><strong>18+ Status:</strong> ${member.hasCnic ? "Yes (18+)" : "Under 18"}</p>
               <p><strong>Currently Studying:</strong> ${member.isCurrentlyStudying ? `Yes (Semester ${member.currentSemester || "—"})` : "No"}</p>
             </div>
@@ -863,7 +925,7 @@
         `;
 
         renderCategorizedMemberDocs({
-          member,
+          member: { ...member, educationLevel: resolvedEduId },
           tabsEl: memberDocStageTabsEl,
           listEl: memberDocumentsList,
           currentStage: activeAdminMemberDocStage,
@@ -939,17 +1001,19 @@
         }
 
         otherMembersListEl.innerHTML = others
-          .map(
-            (m) => `
-            <div class="member-row">
-              <div>
-                <strong>${m.name || "Family Member"}</strong>
-                <div class="member-meta">Relation: <strong>${m.profile?.relation || "—"}</strong> | Education: <strong>${getEducationLabel(m.educationLevel)}</strong></div>
+          .map((m) => {
+            const mDocs = appMod.getDocumentsForTab("all", m.id) || [];
+            const resolvedEduId = resolveMemberEducationLevelId(m, mDocs);
+            return `
+              <div class="member-row">
+                <div>
+                  <strong>${m.name || "Family Member"}</strong>
+                  <div class="member-meta">Relation: <strong>${m.profile?.relation || "—"}</strong> | Education: <strong>${getEducationLabel(resolvedEduId)}</strong></div>
+                </div>
+                <button type="button" data-other-member-id="${m.id}">View Profile</button>
               </div>
-              <button type="button" data-other-member-id="${m.id}">View Profile</button>
-            </div>
-          `
-          )
+            `;
+          })
           .join("");
 
         if (selectedOtherMemberId && others.some((m) => m.id === selectedOtherMemberId)) {
@@ -972,6 +1036,9 @@
           return;
         }
 
+        const allDocs = appMod.getDocumentsForTab("all", member.id) || [];
+        const resolvedEduId = resolveMemberEducationLevelId(member, allDocs);
+
         otherMemberDetailPanel.hidden = false;
         otherMemberHeading.textContent = `${member.name || "Member"} — Profile`;
 
@@ -982,7 +1049,8 @@
             <div>
               <p><strong>Name:</strong> ${member.name || "—"}</p>
               <p><strong>Relation:</strong> ${member.profile?.relation || "—"}</p>
-              <p><strong>Education:</strong> ${getEducationLabel(member.educationLevel)}</p>
+              <p><strong>Education:</strong> ${getEducationLabel(resolvedEduId)}</p>
+              <p><strong>18+ Status:</strong> ${member.hasCnic ? "Yes (18+)" : "Under 18"}</p>
               <p><strong>Currently Studying:</strong> ${member.isCurrentlyStudying ? `Yes (Semester ${member.currentSemester || "—"})` : "No"}</p>
             </div>
           </div>
@@ -992,7 +1060,7 @@
               <form id="other-member-edit-form" class="inline-edit-form">
                 <label for="other-edit-edu">Education Level</label>
                 <select id="other-edit-edu">
-                  ${EDUCATION_LEVELS.map((l) => `<option value="${l.id}" ${member.educationLevel === l.id ? "selected" : ""}>${l.label}</option>`).join("")}
+                  ${EDUCATION_LEVELS.map((l) => `<option value="${l.id}" ${resolvedEduId === l.id ? "selected" : ""}>${l.label}</option>`).join("")}
                 </select>
                 <label>
                   <input type="checkbox" id="other-edit-studying" ${member.isCurrentlyStudying ? "checked" : ""} />
@@ -1025,7 +1093,7 @@
         }
 
         renderCategorizedMemberDocs({
-          member,
+          member: { ...member, educationLevel: resolvedEduId },
           tabsEl: otherMemberDocStageTabsEl,
           listEl: otherMemberDocsList,
           currentStage: activeOtherMemberDocStage,
