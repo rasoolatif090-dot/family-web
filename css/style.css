@@ -667,3 +667,44 @@ small {
     max-height: 300px;
   }
 }
+#main-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.theme-picker-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+select.theme-picker-select {
+  display: inline-block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  width: auto !important;
+  min-width: 135px;
+  padding: 0.36rem 0.6rem !important;
+  font-size: 0.82rem !important;
+  line-height: 1.25;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-input);
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 640px) {
+  #main-nav {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 0.25rem;
+  }
+
+  #main-nav > button,
+  #main-nav > .theme-picker-wrap {
+    flex: 0 0 auto;
+  }
+}
