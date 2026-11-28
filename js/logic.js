@@ -46,6 +46,24 @@ export const REQUIRED_DOCS_BY_STAGE = {
   ]
 };
 
+export const IDENTITY_AND_CIVIL_DOCS = [
+  {
+    stageId: "civil_records",
+    stageLabel: "Identity, Domicile, FRC & PRC",
+    title: "Domicile Certificate"
+  },
+  {
+    stageId: "civil_records",
+    stageLabel: "Identity, Domicile, FRC & PRC",
+    title: "PRC (Form-C)"
+  },
+  {
+    stageId: "civil_records",
+    stageLabel: "Identity, Domicile, FRC & PRC",
+    title: "FRC (Family Registration Certificate)"
+  }
+];
+
 // --- Auth, Registration & Roles ---
 export function findMemberByCredentials(members = [], { username = "", password = "" }) {
   const cleanUsername = String(username).trim().toLowerCase();
@@ -214,6 +232,8 @@ export function getRequiredDocumentsForMember(educationLevelId, options = {}) {
     }))
   );
 
+  const civilDocs = IDENTITY_AND_CIVIL_DOCS.map((doc) => ({ ...doc }));
+
   const isDegreeStage = selectedLevel.id === "bachelors" || selectedLevel.id === "masters";
   const isStudying = Boolean(options.isCurrentlyStudying);
   const currentSemester = Number(options.currentSemester);
@@ -225,7 +245,7 @@ export function getRequiredDocumentsForMember(educationLevelId, options = {}) {
         stageLabel: `${selectedLevel.label} — Current Semester ${currentSemester}`,
         title: sem.documentTitle
       }));
-      return [...baseDocs, ...prevSemDocs];
+      return [...baseDocs, ...prevSemDocs, ...civilDocs];
     }
 
     if (!isStudying) {
@@ -239,12 +259,13 @@ export function getRequiredDocumentsForMember(educationLevelId, options = {}) {
           stageId: selectedLevel.id,
           stageLabel: selectedLevel.label,
           title: degreeTitle
-        }
+        },
+        ...civilDocs
       ];
     }
   }
 
-  return baseDocs;
+  return [...baseDocs, ...civilDocs];
 }
 
 // --- Gallery & Announcements ---
