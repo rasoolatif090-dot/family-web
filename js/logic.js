@@ -21,8 +21,6 @@ export const REQUIRED_DOCS_BY_STAGE = {
     "9th Result"
   ],
   matric_ssc: [
-    "9th Marksheet",
-    "9th Result",
     "10th Marksheet",
     "10th Pass Certificate",
     "School Leaving Certificate",
@@ -33,8 +31,6 @@ export const REQUIRED_DOCS_BY_STAGE = {
     "11th Result"
   ],
   inter_hsc: [
-    "11th Marksheet",
-    "11th Result",
     "12th Marksheet",
     "12th Pass Certificate",
     "College / School Leaving Certificate"
