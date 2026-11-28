@@ -180,8 +180,16 @@
         ? logicMod.canViewDocument
         : () => true;
 
+    const THEME_OPTIONS = [
+      { id: "navy-blue", label: "Navy & Light Blue" },
+      { id: "crimson-rose", label: "Crimson & Rose" },
+      { id: "royal-indigo", label: "Royal Indigo" },
+      { id: "emerald-teal", label: "Emerald Teal" },
+      { id: "sunset-amber", label: "Sunset Amber" },
+      { id: "midnight-slate", label: "Midnight Slate" }
+    ];
+
     const bannerEl = document.getElementById("current-user-banner");
-    const statusEl = document.getElementById("dashboard-status");
     const topbarAvatarEl = document.getElementById("topbar-avatar");
     const navEl = document.getElementById("main-nav");
 
@@ -235,6 +243,31 @@
     const docViewerNewTab = document.getElementById("doc-viewer-newtab");
     const docViewerClose = document.getElementById("doc-viewer-close");
 
+    function getThemeStorageKey(user) {
+      return `family_web_theme_${user?.id || "guest"}`;
+    }
+
+    function getSavedTheme(user) {
+      try {
+        const val = localStorage.getItem(getThemeStorageKey(user));
+        return THEME_OPTIONS.some((t) => t.id === val) ? val : "navy-blue";
+      } catch {
+        return "navy-blue";
+      }
+    }
+
+    function applyUserTheme(user, themeId) {
+      const valid = THEME_OPTIONS.some((t) => t.id === themeId) ? themeId : "navy-blue";
+      if (valid === "navy-blue") {
+        document.body.removeAttribute("data-theme");
+      } else {
+        document.body.setAttribute("data-theme", valid);
+      }
+      try {
+        localStorage.setItem(getThemeStorageKey(user), valid);
+      } catch {}
+    }
+
     async function fallbackFileToDataUrl(file) {
       return await new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -274,6 +307,8 @@
     if (!currentUser) {
       window.location.replace("./index.html");
     } else {
+      applyUserTheme(currentUser, getSavedTheme(currentUser));
+
       let selectedAdminMemberId = null;
       let selectedOtherMemberId = null;
       let activeMyDocStage = "all";
@@ -317,6 +352,45 @@
         unlockAvatarBtn.hidden = !hasExistingAvatar || avatarUnlockedForEdit;
       }
 
+      function ensureThemeSelect() {
+        let wrap = document.getElementById("theme-picker-wrap");
+        if (!wrap) {
+          wrap = document.createElement("span");
+          wrap.id = "theme-picker-wrap";
+          wrap.className = "theme-picker-wrap";
+
+          const select = document.createElement("select");
+          select.id = "theme-picker-select";
+          select.className = "theme-picker-select";
+          select.setAttribute("aria-label", "Theme");
+
+          THEME_OPTIONS.forEach((optItem) => {
+            const opt = document.createElement("option");
+            opt.value = optItem.id;
+            opt.textContent = optItem.label;
+            select.appendChild(opt);
+          });
+
+          select.addEventListener("change", () => {
+            applyUserTheme(currentUser, select.value);
+          });
+
+          wrap.appendChild(select);
+        }
+
+        const selectEl = wrap.querySelector("select");
+        if (selectEl) {
+          selectEl.value = getSavedTheme(currentUser);
+        }
+
+        const logoutBtn = document.getElementById("logout-btn");
+        if (logoutBtn) {
+          navEl.insertBefore(wrap, logoutBtn);
+        } else {
+          navEl.appendChild(wrap);
+        }
+      }
+
       function buildNav() {
         navEl.innerHTML = "";
         const tabs =
@@ -353,6 +427,8 @@
           window.location.assign("./index.html");
         });
         navEl.appendChild(logoutBtn);
+
+        ensureThemeSelect();
       }
 
       function activateSection(sectionId) {
