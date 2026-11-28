@@ -44,6 +44,7 @@
         <div id="member-profile-details"></div>
 
         <h4>Member Documents</h4>
+        <div id="member-doc-stage-tabs" role="tablist"></div>
         <div id="member-documents-list"></div>
       </div>
     </section>
@@ -58,6 +59,7 @@
         <div id="other-member-info"></div>
 
         <h4>Member Documents</h4>
+        <div id="other-member-doc-stage-tabs" role="tablist"></div>
         <div id="other-member-docs-list"></div>
       </div>
     </section>
@@ -204,12 +206,14 @@
     const memberProfilePanel = document.getElementById("member-profile-panel");
     const memberProfileHeading = document.getElementById("member-profile-heading");
     const memberProfileDetails = document.getElementById("member-profile-details");
+    const memberDocStageTabsEl = document.getElementById("member-doc-stage-tabs");
     const memberDocumentsList = document.getElementById("member-documents-list");
 
     const otherMembersListEl = document.getElementById("other-members-list");
     const otherMemberDetailPanel = document.getElementById("other-member-detail-panel");
     const otherMemberHeading = document.getElementById("other-member-heading");
     const otherMemberInfo = document.getElementById("other-member-info");
+    const otherMemberDocStageTabsEl = document.getElementById("other-member-doc-stage-tabs");
     const otherMemberDocsList = document.getElementById("other-member-docs-list");
 
     const profileForm = document.getElementById("profile-form");
@@ -312,7 +316,9 @@
       applyUserTheme(currentUser, getSavedTheme(currentUser));
 
       let selectedAdminMemberId = null;
+      let activeAdminMemberDocStage = null;
       let selectedOtherMemberId = null;
+      let activeOtherMemberDocStage = null;
       let activeMyDocStage = currentUser.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
       let pendingReplaceDocId = null;
       let draftAvatarDataUrl = currentUser?.avatarUrl || "";
@@ -324,6 +330,104 @@
           return "18+ Identity & Civil Records";
         }
         return EDUCATION_LEVELS.find((l) => l.id === levelId)?.label || levelId || "Class 5";
+      }
+
+      function getStagesForMemberProfile(member, docs = []) {
+        const stages = [];
+        const seen = new Set();
+
+        const addStage = (id, label) => {
+          if (!id || seen.has(id)) return;
+          seen.add(id);
+          const levelObj = EDUCATION_LEVELS.find((l) => l.id === id);
+          stages.push({
+            id,
+            label: label || levelObj?.label || getEducationLabel(id)
+          });
+        };
+
+        if (member?.hasCnic) {
+          addStage("adult_18_plus", "18+ Identity & Civil Records");
+        }
+
+        const levelId = member?.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
+        const selectedLevel =
+          EDUCATION_LEVELS.find((l) => l.id === levelId) || EDUCATION_LEVELS[0];
+
+        EDUCATION_LEVELS.filter((l) => l.rank <= selectedLevel.rank)
+          .sort((a, b) => a.rank - b.rank)
+          .forEach((lvl) => addStage(lvl.id, lvl.label));
+
+        docs.forEach((doc) => {
+          addStage(doc.stageId, getEducationLabel(doc.stageId));
+        });
+
+        return stages;
+      }
+
+      function renderCategorizedMemberDocs({
+        member,
+        tabsEl,
+        listEl,
+        currentStage,
+        setStage,
+        filterViewerDocs = false
+      }) {
+        const rawDocs = appMod.getDocumentsForTab("all", member.id) || [];
+        const visibleDocs = filterViewerDocs
+          ? rawDocs.filter((d) => canViewDocFn(currentUser, d))
+          : rawDocs;
+
+        const stages = getStagesForMemberProfile(member, visibleDocs);
+
+        if (!stages.length) {
+          tabsEl.innerHTML = "";
+          listEl.innerHTML = "<p>No document categories available for this member.</p>";
+          return;
+        }
+
+        let activeStageId = currentStage;
+        if (!activeStageId || !stages.some((s) => s.id === activeStageId)) {
+          const docStageWithItems = stages.find((s) =>
+            visibleDocs.some((d) => d.stageId === s.id)
+          );
+          activeStageId = docStageWithItems ? docStageWithItems.id : stages[0].id;
+          setStage(activeStageId);
+        }
+
+        tabsEl.innerHTML = stages
+          .map(
+            (st) => `
+            <button
+              type="button"
+              data-member-doc-stage="${st.id}"
+              class="${st.id === activeStageId ? "active" : ""}"
+            >
+              ${st.label}
+            </button>
+          `
+          )
+          .join("");
+
+        const stageDocs = visibleDocs.filter((d) => d.stageId === activeStageId);
+        if (!stageDocs.length) {
+          listEl.innerHTML = `<p>No documents uploaded in ${getEducationLabel(activeStageId)} yet.</p>`;
+          return;
+        }
+
+        listEl.innerHTML = stageDocs
+          .map(
+            (doc) => `
+            <div class="doc-row">
+              <div>
+                <strong>${doc.title}</strong>
+                <div class="doc-meta">${getEducationLabel(doc.stageId)} — ${doc.fileName || "file"}</div>
+              </div>
+              <div class="doc-actions">${renderDocActionButtons(doc, "full")}</div>
+            </div>
+          `
+          )
+          .join("");
       }
 
       function getRequiredDocsForSelectedState(levelId) {
@@ -758,25 +862,16 @@
           </div>
         `;
 
-        const docs = appMod.getDocumentsForTab("all", member.id);
-        if (!docs.length) {
-          memberDocumentsList.innerHTML = "<p>No documents uploaded by this member yet.</p>";
-          return;
-        }
-
-        memberDocumentsList.innerHTML = docs
-          .map(
-            (doc) => `
-            <div class="doc-row">
-              <div>
-                <strong>${doc.title}</strong>
-                <div class="doc-meta">${getEducationLabel(doc.stageId)} — ${doc.fileName || "file"}</div>
-              </div>
-              <div class="doc-actions">${renderDocActionButtons(doc, "full")}</div>
-            </div>
-          `
-          )
-          .join("");
+        renderCategorizedMemberDocs({
+          member,
+          tabsEl: memberDocStageTabsEl,
+          listEl: memberDocumentsList,
+          currentStage: activeAdminMemberDocStage,
+          setStage: (st) => {
+            activeAdminMemberDocStage = st;
+          },
+          filterViewerDocs: false
+        });
       }
 
       membersListEl.addEventListener("click", async (e) => {
@@ -803,6 +898,7 @@
         const profileBtn = e.target.closest("button[data-open-profile-id]");
         if (profileBtn) {
           selectedAdminMemberId = profileBtn.dataset.openProfileId;
+          activeAdminMemberDocStage = null;
           renderSelectedMemberProfileAndDocs();
           return;
         }
@@ -812,10 +908,20 @@
           const targetId = removeBtn.dataset.removeMemberId;
           const res = await appMod.removeMember(targetId);
           if (res.ok) {
-            if (selectedAdminMemberId === targetId) selectedAdminMemberId = null;
+            if (selectedAdminMemberId === targetId) {
+              selectedAdminMemberId = null;
+              activeAdminMemberDocStage = null;
+            }
             renderAdminMembersTab();
           }
         }
+      });
+
+      memberDocStageTabsEl.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-member-doc-stage]");
+        if (!btn) return;
+        activeAdminMemberDocStage = btn.dataset.memberDocStage;
+        renderSelectedMemberProfileAndDocs();
       });
 
       memberDocumentsList.addEventListener("click", handleDocActionClick);
@@ -918,34 +1024,30 @@
           });
         }
 
-        const visibleDocs = appMod
-          .getDocumentsForTab("all", member.id)
-          .filter((d) => canViewDocFn(currentUser, d));
-
-        if (!visibleDocs.length) {
-          otherMemberDocsList.innerHTML = "<p>No documents available for this member.</p>";
-          return;
-        }
-
-        otherMemberDocsList.innerHTML = visibleDocs
-          .map(
-            (doc) => `
-            <div class="doc-row">
-              <div>
-                <strong>${doc.title}</strong>
-                <div class="doc-meta">${getEducationLabel(doc.stageId)} — ${doc.fileName || "file"}</div>
-              </div>
-              <div class="doc-actions">${renderDocActionButtons(doc, "full")}</div>
-            </div>
-          `
-          )
-          .join("");
+        renderCategorizedMemberDocs({
+          member,
+          tabsEl: otherMemberDocStageTabsEl,
+          listEl: otherMemberDocsList,
+          currentStage: activeOtherMemberDocStage,
+          setStage: (st) => {
+            activeOtherMemberDocStage = st;
+          },
+          filterViewerDocs: true
+        });
       }
 
       otherMembersListEl.addEventListener("click", (e) => {
         const btn = e.target.closest("button[data-other-member-id]");
         if (!btn) return;
         selectedOtherMemberId = btn.dataset.otherMemberId;
+        activeOtherMemberDocStage = null;
+        renderOtherMemberDetail();
+      });
+
+      otherMemberDocStageTabsEl.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-member-doc-stage]");
+        if (!btn) return;
+        activeOtherMemberDocStage = btn.dataset.memberDocStage;
         renderOtherMemberDetail();
       });
 
@@ -1123,6 +1225,9 @@
           ...currentUser,
           hasCnic: is18Plus
         };
+        if (is18Plus) {
+          activeMyDocStage = "adult_18_plus";
+        }
         renderUploadFieldsOnly();
         renderMyDocumentsTab();
       });
