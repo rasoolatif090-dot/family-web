@@ -94,8 +94,9 @@
       if (!isOther) relationCustom.value = "";
     });
 
-    loginForm.addEventListener("submit", (e) => {
+    loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      await initApp();
       const res = loginWithUsernamePassword({
         username: document.getElementById("login-username").value,
         password: document.getElementById("login-password").value
