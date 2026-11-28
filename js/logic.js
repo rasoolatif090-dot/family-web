@@ -46,20 +46,30 @@ export const REQUIRED_DOCS_BY_STAGE = {
   ]
 };
 
-export const IDENTITY_AND_CIVIL_DOCS = [
+export const ADULT_18_PLUS_DOCS = [
   {
-    stageId: "civil_records",
-    stageLabel: "Identity, Domicile, FRC & PRC",
+    stageId: "adult_18_plus",
+    stageLabel: "18+ Identity & Civil Records",
+    title: "CNIC Card (Front Side)"
+  },
+  {
+    stageId: "adult_18_plus",
+    stageLabel: "18+ Identity & Civil Records",
+    title: "CNIC Card (Back Side)"
+  },
+  {
+    stageId: "adult_18_plus",
+    stageLabel: "18+ Identity & Civil Records",
     title: "Domicile Certificate"
   },
   {
-    stageId: "civil_records",
-    stageLabel: "Identity, Domicile, FRC & PRC",
+    stageId: "adult_18_plus",
+    stageLabel: "18+ Identity & Civil Records",
     title: "PRC (Form-C)"
   },
   {
-    stageId: "civil_records",
-    stageLabel: "Identity, Domicile, FRC & PRC",
+    stageId: "adult_18_plus",
+    stageLabel: "18+ Identity & Civil Records",
     title: "FRC (Family Registration Certificate)"
   }
 ];
@@ -232,7 +242,8 @@ export function getRequiredDocumentsForMember(educationLevelId, options = {}) {
     }))
   );
 
-  const civilDocs = IDENTITY_AND_CIVIL_DOCS.map((doc) => ({ ...doc }));
+  const is18Plus = Boolean(options.is18Plus ?? options.hasCnic);
+  const adultDocs = is18Plus ? ADULT_18_PLUS_DOCS.map((doc) => ({ ...doc })) : [];
 
   const isDegreeStage = selectedLevel.id === "bachelors" || selectedLevel.id === "masters";
   const isStudying = Boolean(options.isCurrentlyStudying);
@@ -245,7 +256,7 @@ export function getRequiredDocumentsForMember(educationLevelId, options = {}) {
         stageLabel: `${selectedLevel.label} — Current Semester ${currentSemester}`,
         title: sem.documentTitle
       }));
-      return [...baseDocs, ...prevSemDocs, ...civilDocs];
+      return [...adultDocs, ...baseDocs, ...prevSemDocs];
     }
 
     if (!isStudying) {
@@ -254,18 +265,18 @@ export function getRequiredDocumentsForMember(educationLevelId, options = {}) {
           ? "Bachelor's Final Transcript / Degree"
           : "Master's Final Transcript / Degree";
       return [
+        ...adultDocs,
         ...baseDocs,
         {
           stageId: selectedLevel.id,
           stageLabel: selectedLevel.label,
           title: degreeTitle
-        },
-        ...civilDocs
+        }
       ];
     }
   }
 
-  return [...baseDocs, ...civilDocs];
+  return [...adultDocs, ...baseDocs];
 }
 
 // --- Gallery & Announcements ---
