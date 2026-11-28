@@ -574,17 +574,59 @@
           openDocumentViewer(doc);
         } else if (action === "download") {
           if (!doc.fileDataUrl) {
-            alert(`No file available for "${doc.title}".`);
+            alert(`No downloadable file data found for "${doc.title}".`);
             return;
           }
-          const a = document.createElement("a");
-          a.href = doc.fileDataUrl;
-          a.download = doc.fileName || doc.title || "document";
-          a.target = "_blank";
-          a.rel = "noopener noreferrer";
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
+
+          const rawName = doc.fileName || doc.title || "document";
+          const safeDownloadName = rawName.replace(/[^a-zA-Z0-9._-]/g, "_");
+
+          const triggerBrowserDownload = (href, fileName) => {
+            const link = document.createElement("a");
+            link.href = href;
+            link.download = fileName;
+            link.style.display = "none";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+          };
+
+          let targetUrl = doc.fileDataUrl;
+
+          if (
+            !targetUrl.startsWith("http") &&
+            !targetUrl.startsWith("data:") &&
+            !targetUrl.startsWith("blob:") &&
+            typeof appMod.getSignedFileUrl === "function"
+          ) {
+            targetUrl = await appMod.getSignedFileUrl(targetUrl, 120);
+          }
+
+          if (!targetUrl) {
+            alert(`Could not generate download link for "${doc.title}".`);
+            return;
+          }
+
+          if (targetUrl.startsWith("data:") || targetUrl.startsWith("blob:")) {
+            triggerBrowserDownload(targetUrl, safeDownloadName);
+            return;
+          }
+
+          const sep = targetUrl.includes("?") ? "&" : "?";
+          const attachmentUrl = `${targetUrl}${sep}download=${encodeURIComponent(safeDownloadName)}`;
+
+          try {
+            const resp = await fetch(attachmentUrl);
+            if (!resp.ok) throw new Error("Fetch failed");
+            const rawBlob = await resp.blob();
+            const forceDownloadBlob = new Blob([rawBlob], { type: "application/octet-stream" });
+            const blobUrl = URL.createObjectURL(forceDownloadBlob);
+
+            triggerBrowserDownload(blobUrl, safeDownloadName);
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+          } catch {
+            triggerBrowserDownload(attachmentUrl, safeDownloadName);
+          }
         } else if (action === "update") {
           pendingReplaceDocId = doc.id;
           replaceFileInput.value = "";
@@ -1111,12 +1153,10 @@
         const selectedLevel =
           EDUCATION_LEVELS.find((l) => l.id === selectedLevelId) || EDUCATION_LEVELS[0];
 
-        // Selected level aur us se pehle wale sabhi education stages ke tabs
         EDUCATION_LEVELS.filter((l) => l.rank <= selectedLevel.rank)
           .sort((a, b) => a.rank - b.rank)
           .forEach((lvl) => addStage(lvl.id, lvl.label));
 
-        // Jo documents pehle se kisi bhi stage mein upload ho chuke hain unke tabs bhi shamil
         const allMyDocs = appMod.getDocumentsForTab("all", currentUser.id) || [];
         allMyDocs.forEach((doc) => {
           addStage(doc.stageId, getEducationLabel(doc.stageId));
