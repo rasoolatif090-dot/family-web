@@ -11,7 +11,7 @@
     <h1>Family Web</h1>
     <p>Private family hub — login with username &amp; password.</p>
 
-    <div id="auth-mode-switch">
+    <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
       <button type="button" id="show-login-btn">Login</button>
       <button type="button" id="show-register-btn">Register</button>
     </div>
@@ -22,7 +22,7 @@
       <input type="text" id="login-username" name="username" required placeholder="rasoolatif090@gmail.com" />
 
       <label for="login-password">Password</label>
-      <input type="password" id="login-password" name="password" required placeholder="****" />
+      <input type="password" id="login-password" name="password" required placeholder="••••••••" />
 
       <button type="submit">Enter Family Hub</button>
     </form>
@@ -43,6 +43,7 @@
         <option value="">-- Select relationship --</option>
         <option value="Brother">Brother</option>
         <option value="Sister">Sister</option>
+        <option value="Father">Father</option>
         <option value="Cousin">Cousin</option>
         <option value="Other">Other</option>
       </select>
@@ -58,11 +59,6 @@
       <button type="submit">Submit for Admin Approval</button>
     </form>
 
-    <div id="reg-success-box" hidden>
-      <p id="reg-success-text"></p>
-      <button type="button" id="back-to-login-btn">Go to Login</button>
-    </div>
-
     <p id="login-message" role="alert"></p>
   </main>
 
@@ -77,28 +73,19 @@
     const registerForm = document.getElementById("register-form");
     const relationSelect = document.getElementById("reg-relation");
     const relationCustom = document.getElementById("reg-relation-custom");
-    const regSuccessBox = document.getElementById("reg-success-box");
-    const regSuccessText = document.getElementById("reg-success-text");
-    const backToLoginBtn = document.getElementById("back-to-login-btn");
     const msgEl = document.getElementById("login-message");
 
-    function switchToLogin() {
+    showLoginBtn.addEventListener("click", () => {
       loginForm.hidden = false;
       registerForm.hidden = true;
-      regSuccessBox.hidden = true;
       msgEl.textContent = "";
-    }
+    });
 
-    function switchToRegister() {
+    showRegisterBtn.addEventListener("click", () => {
       loginForm.hidden = true;
       registerForm.hidden = false;
-      regSuccessBox.hidden = true;
       msgEl.textContent = "";
-    }
-
-    showLoginBtn.addEventListener("click", switchToLogin);
-    showRegisterBtn.addEventListener("click", switchToRegister);
-    backToLoginBtn.addEventListener("click", switchToLogin);
+    });
 
     relationSelect.addEventListener("change", () => {
       const isOther = relationSelect.value === "Other";
@@ -109,7 +96,6 @@
 
     loginForm.addEventListener("submit", (e) => {
       e.preventDefault();
-      msgEl.textContent = "";
       const res = loginWithUsernamePassword({
         username: document.getElementById("login-username").value,
         password: document.getElementById("login-password").value
@@ -124,7 +110,6 @@
 
     registerForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      msgEl.textContent = "";
       const chosenRelation =
         relationSelect.value === "Other" ? relationCustom.value.trim() : relationSelect.value;
 
@@ -141,11 +126,9 @@
       }
 
       registerForm.reset();
-      registerForm.hidden = true;
       relationCustom.hidden = true;
       relationCustom.required = false;
-      regSuccessText.textContent = res.message;
-      regSuccessBox.hidden = false;
+      msgEl.textContent = res.message;
     });
   </script>
 </body>
