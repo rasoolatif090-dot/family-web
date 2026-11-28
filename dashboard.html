@@ -906,7 +906,8 @@
       }
 
       function renderUploadFieldsOnly() {
-        const selectedLevelId = eduSelect.value || currentUser.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
+        const selectedLevelId =
+          eduSelect.value || currentUser.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
         const reqDocs = [...getRequiredDocsForSelectedState(selectedLevelId)];
 
         if (hasCnicCheckbox.checked) {
@@ -928,6 +929,7 @@
           .map((item, idx) => {
             const matched = existingDocs.find(
               (d) =>
+                d.ownerMemberId === currentUser.id &&
                 d.title === item.title &&
                 (d.stageId === item.stageId || d.stageId === "identity" || d.stageId === "general")
             );
@@ -941,7 +943,7 @@
                     ${idx + 1}. ${item.title}
                   </label>
                   <span class="doc-meta" style="font-size:0.8rem;">
-                    ${isUploaded ? `Uploaded: ${matched.fileName}` : item.stageLabel}
+                    ${isUploaded ? `Saved: ${matched.fileName}` : item.stageLabel}
                   </span>
                 </div>
                 <input
@@ -954,7 +956,7 @@
                 />
                 ${
                   isUploaded
-                    ? `<small style="color:var(--muted);">Locked — Update ya Delete karne ke liye My Documents tab kholein.</small>`
+                    ? `<small style="color:var(--muted);">Already uploaded &amp; locked — dubara upload karne ke liye My Documents se Delete karein.</small>`
                     : ""
                 }
               </div>
@@ -968,6 +970,7 @@
             const file = inputEl.files?.[0];
             if (!file) return;
             inputEl.disabled = true;
+
             try {
               const cloudUrl = await uploadFileSafe(file, `documents/${currentUser.id}`);
               const res = await appMod.uploadMemberDocument({
@@ -977,11 +980,13 @@
                 fileName: file.name,
                 fileDataUrl: cloudUrl
               });
-              if (res && res.ok === false) {
+
+              if (!res || res.ok === false) {
                 inputEl.disabled = false;
-                alert(res.error || "Failed to upload document.");
+                alert(res?.error || "Failed to upload document.");
                 return;
               }
+
               renderUploadFieldsOnly();
               renderMyDocumentsTab();
             } catch (err) {
