@@ -87,7 +87,7 @@
 
         <label>
           <input type="checkbox" id="profile-has-cnic" name="hasCnic" />
-          CNIC Card Applicable
+          Are you 18+?
         </label>
 
         <label>
@@ -166,6 +166,16 @@
           { id: "masters", label: "Master's (MS / MA / MSc / MBA)", rank: 7 }
         ];
 
+    const ADULT_18_PLUS_DOCS = Array.isArray(logicMod.ADULT_18_PLUS_DOCS)
+      ? logicMod.ADULT_18_PLUS_DOCS
+      : [
+          { stageId: "adult_18_plus", stageLabel: "18+ Identity & Civil Records", title: "CNIC Card (Front Side)" },
+          { stageId: "adult_18_plus", stageLabel: "18+ Identity & Civil Records", title: "CNIC Card (Back Side)" },
+          { stageId: "adult_18_plus", stageLabel: "18+ Identity & Civil Records", title: "Domicile Certificate" },
+          { stageId: "adult_18_plus", stageLabel: "18+ Identity & Civil Records", title: "PRC (Form-C)" },
+          { stageId: "adult_18_plus", stageLabel: "18+ Identity & Civil Records", title: "FRC (Family Registration Certificate)" }
+        ];
+
     const canViewDocFn =
       typeof logicMod.canViewDocument === "function"
         ? logicMod.canViewDocument
@@ -210,7 +220,7 @@
     const profileAvatarPreview = document.getElementById("profile-avatar-preview");
     const profileAvatarPlaceholder = document.getElementById("profile-avatar-placeholder");
     const eduSelect = document.getElementById("profile-education");
-    const hasCnicCheckbox = document.getElementById("profile-has-cnic");
+    const is18PlusCheckbox = document.getElementById("profile-has-cnic");
     const studyingCheckbox = document.getElementById("profile-studying");
     const semesterFields = document.getElementById("semester-fields");
     const semesterInput = document.getElementById("profile-semester");
@@ -310,7 +320,9 @@
       let avatarUnlockedForEdit = !currentUser?.avatarUrl;
 
       function getEducationLabel(levelId) {
-        if (levelId === "civil_records") return "Identity, Domicile, FRC & PRC";
+        if (levelId === "adult_18_plus" || levelId === "civil_records" || levelId === "identity") {
+          return "18+ Identity & Civil Records";
+        }
         return EDUCATION_LEVELS.find((l) => l.id === levelId)?.label || levelId || "Class 5";
       }
 
@@ -318,11 +330,14 @@
         const cleanLevelId = levelId || EDUCATION_LEVELS[0]?.id || "primary";
         const isStudying = Boolean(studyingCheckbox.checked);
         const semNum = isStudying ? Number(semesterInput.value) || null : null;
+        const is18Plus = Boolean(is18PlusCheckbox.checked);
 
         if (typeof logicMod.getRequiredDocumentsForMember === "function") {
           const list = logicMod.getRequiredDocumentsForMember(cleanLevelId, {
             isCurrentlyStudying: isStudying,
-            currentSemester: semNum
+            currentSemester: semNum,
+            is18Plus,
+            hasCnic: is18Plus
           });
           if (Array.isArray(list) && list.length) {
             return list;
@@ -333,7 +348,8 @@
           typeof appMod.getMemberEducationPlan === "function"
             ? appMod.getMemberEducationPlan(currentUser.id)
             : null;
-        return Array.isArray(plan?.requiredDocuments) ? plan.requiredDocuments : [];
+        const fallbackDocs = Array.isArray(plan?.requiredDocuments) ? plan.requiredDocuments : [];
+        return is18Plus ? [...ADULT_18_PLUS_DOCS, ...fallbackDocs] : fallbackDocs;
       }
 
       function setAvatarDisplay(imgEl, placeholderEl, url, fallbackText = "No Photo") {
@@ -736,7 +752,7 @@
               <p><strong>Username:</strong> ${member.username || "—"}</p>
               <p><strong>Relation:</strong> ${member.profile?.relation || "—"}</p>
               <p><strong>Education:</strong> ${getEducationLabel(member.educationLevel)}</p>
-              <p><strong>CNIC Applicable:</strong> ${member.hasCnic ? "Yes" : "No"}</p>
+              <p><strong>18+ Status:</strong> ${member.hasCnic ? "Yes (18+)" : "Under 18"}</p>
               <p><strong>Currently Studying:</strong> ${member.isCurrentlyStudying ? `Yes (Semester ${member.currentSemester || "—"})` : "No"}</p>
             </div>
           </div>
@@ -951,15 +967,7 @@
       function renderUploadFieldsOnly() {
         const selectedLevelId =
           eduSelect.value || currentUser.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
-        const reqDocs = [...getRequiredDocsForSelectedState(selectedLevelId)];
-
-        if (hasCnicCheckbox.checked) {
-          reqDocs.unshift({
-            stageId: selectedLevelId,
-            stageLabel: getEducationLabel(selectedLevelId),
-            title: "CNIC Card"
-          });
-        }
+        const reqDocs = getRequiredDocsForSelectedState(selectedLevelId);
 
         if (!reqDocs.length) {
           requiredUploadFields.innerHTML = "<p>No required documents for this education level.</p>";
@@ -974,7 +982,11 @@
               (d) =>
                 d.ownerMemberId === currentUser.id &&
                 d.title === item.title &&
-                (d.stageId === item.stageId || d.stageId === "identity" || d.stageId === "general")
+                (d.stageId === item.stageId ||
+                  d.stageId === "adult_18_plus" ||
+                  d.stageId === "civil_records" ||
+                  d.stageId === "identity" ||
+                  d.stageId === "general")
             );
             const isUploaded = Boolean(matched);
             const inputId = `req-doc-file-${idx}`;
@@ -1052,7 +1064,7 @@
         syncNameAndAvatarLocks();
 
         eduSelect.value = currentUser.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
-        hasCnicCheckbox.checked = Boolean(currentUser.hasCnic);
+        is18PlusCheckbox.checked = Boolean(currentUser.hasCnic);
         studyingCheckbox.checked = Boolean(currentUser.isCurrentlyStudying);
         semesterInput.value = currentUser.currentSemester || "";
         toggleSemesterUI();
@@ -1100,7 +1112,21 @@
         renderMyDocumentsTab();
       });
 
-      hasCnicCheckbox.addEventListener("change", renderUploadFieldsOnly);
+      is18PlusCheckbox.addEventListener("change", async () => {
+        const is18Plus = Boolean(is18PlusCheckbox.checked);
+        if (typeof appMod.updateMemberProfile === "function") {
+          await appMod.updateMemberProfile(currentUser.id, { hasCnic: is18Plus });
+        } else {
+          currentUser.hasCnic = is18Plus;
+        }
+        currentUser = (typeof appMod.getCurrentUser === "function" && appMod.getCurrentUser()) || {
+          ...currentUser,
+          hasCnic: is18Plus
+        };
+        renderUploadFieldsOnly();
+        renderMyDocumentsTab();
+      });
+
       studyingCheckbox.addEventListener("change", () => {
         toggleSemesterUI();
         renderUploadFieldsOnly();
@@ -1118,7 +1144,7 @@
           name: profileNameInput.value.trim(),
           avatarUrl: draftAvatarDataUrl,
           educationLevel: eduSelect.value,
-          hasCnic: hasCnicCheckbox.checked,
+          hasCnic: is18PlusCheckbox.checked,
           isCurrentlyStudying: studying,
           currentSemester: studying ? Number(semesterInput.value) || null : null
         });
@@ -1149,6 +1175,10 @@
           });
         };
 
+        if (is18PlusCheckbox.checked) {
+          addStage("adult_18_plus", "18+ Identity & Civil Records");
+        }
+
         const selectedLevelId =
           eduSelect.value || currentUser.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
         const selectedLevel =
@@ -1157,8 +1187,6 @@
         EDUCATION_LEVELS.filter((l) => l.rank <= selectedLevel.rank)
           .sort((a, b) => a.rank - b.rank)
           .forEach((lvl) => addStage(lvl.id, lvl.label));
-
-        addStage("civil_records", "Identity, Domicile, FRC & PRC");
 
         const allMyDocs = appMod.getDocumentsForTab("all", currentUser.id) || [];
         allMyDocs.forEach((doc) => {
