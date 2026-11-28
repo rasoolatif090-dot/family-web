@@ -62,7 +62,7 @@
       </div>
     </section>
 
-    <!-- Member Self Profile + Education + Upload Fields Only -->
+    <!-- Member Self Profile + Education + Individual Document Upload Boxes -->
     <section id="profile-section" hidden>
       <h2>My Profile &amp; Education</h2>
       <form id="profile-form">
@@ -157,22 +157,13 @@
     const EDUCATION_LEVELS = Array.isArray(logicMod.EDUCATION_LEVELS)
       ? logicMod.EDUCATION_LEVELS
       : [
-          { id: "primary", label: "Primary" },
-          { id: "middle", label: "Middle" },
-          { id: "matric", label: "Matric" },
-          { id: "intermediate", label: "Intermediate" },
-          { id: "bachelors", label: "Bachelors" },
-          { id: "masters", label: "Masters" }
-        ];
-
-    const DOCUMENT_STAGES = Array.isArray(logicMod.DOCUMENT_STAGES)
-      ? logicMod.DOCUMENT_STAGES
-      : [
-          { id: "general", label: "General" },
-          { id: "primary", label: "Primary" },
-          { id: "matric", label: "Matric" },
-          { id: "intermediate", label: "Intermediate" },
-          { id: "university", label: "University" }
+          { id: "primary", label: "Class 5 (Primary)", rank: 1 },
+          { id: "class_9", label: "Class 9", rank: 2 },
+          { id: "matric_ssc", label: "Class 10 / Matric", rank: 3 },
+          { id: "class_11", label: "Class 11 (1st Year)", rank: 4 },
+          { id: "inter_hsc", label: "Class 12 / Intermediate", rank: 5 },
+          { id: "bachelors", label: "Bachelor's (BS / BA / BSc / BBA / BE)", rank: 6 },
+          { id: "masters", label: "Master's (MS / MA / MSc / MBA)", rank: 7 }
         ];
 
     const canViewDocFn =
@@ -284,6 +275,7 @@
       return await fallbackFileToDataUrl(file);
     }
 
+    eduSelect.innerHTML = "";
     EDUCATION_LEVELS.forEach((lvl) => {
       const opt = document.createElement("option");
       opt.value = lvl.id;
@@ -311,18 +303,36 @@
 
       let selectedAdminMemberId = null;
       let selectedOtherMemberId = null;
-      let activeMyDocStage = "all";
+      let activeMyDocStage = currentUser.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
       let pendingReplaceDocId = null;
       let draftAvatarDataUrl = currentUser?.avatarUrl || "";
       let nameUnlockedForEdit = !currentUser?.name;
       let avatarUnlockedForEdit = !currentUser?.avatarUrl;
 
       function getEducationLabel(levelId) {
-        return EDUCATION_LEVELS.find((l) => l.id === levelId)?.label || levelId || "Primary";
+        return EDUCATION_LEVELS.find((l) => l.id === levelId)?.label || levelId || "Class 5";
       }
 
-      function getStageLabel(stageId) {
-        return DOCUMENT_STAGES.find((s) => s.id === stageId)?.label || stageId || "General";
+      function getRequiredDocsForSelectedState(levelId) {
+        const cleanLevelId = levelId || EDUCATION_LEVELS[0]?.id || "primary";
+        const isStudying = Boolean(studyingCheckbox.checked);
+        const semNum = isStudying ? Number(semesterInput.value) || null : null;
+
+        if (typeof logicMod.getRequiredDocumentsForMember === "function") {
+          const list = logicMod.getRequiredDocumentsForMember(cleanLevelId, {
+            isCurrentlyStudying: isStudying,
+            currentSemester: semNum
+          });
+          if (Array.isArray(list) && list.length) {
+            return list;
+          }
+        }
+
+        const plan =
+          typeof appMod.getMemberEducationPlan === "function"
+            ? appMod.getMemberEducationPlan(currentUser.id)
+            : null;
+        return Array.isArray(plan?.requiredDocuments) ? plan.requiredDocuments : [];
       }
 
       function setAvatarDisplay(imgEl, placeholderEl, url, fallbackText = "No Photo") {
@@ -675,14 +685,6 @@
         memberProfilePanel.hidden = false;
         memberProfileHeading.textContent = `${member.name || "Member"} — Profile`;
 
-        const plan =
-          typeof appMod.getMemberEducationPlan === "function"
-            ? appMod.getMemberEducationPlan(member.id)
-            : null;
-        const completedText = plan?.completedSemesters?.length
-          ? plan.completedSemesters.map((s) => s.label).join(", ")
-          : "None";
-
         memberProfileDetails.innerHTML = `
           <div class="profile-summary-card">
             ${member.avatarUrl ? `<img src="${member.avatarUrl}" alt="${member.name}" class="profile-thumb" />` : ""}
@@ -693,7 +695,6 @@
               <p><strong>Education:</strong> ${getEducationLabel(member.educationLevel)}</p>
               <p><strong>CNIC Applicable:</strong> ${member.hasCnic ? "Yes" : "No"}</p>
               <p><strong>Currently Studying:</strong> ${member.isCurrentlyStudying ? `Yes (Semester ${member.currentSemester || "—"})` : "No"}</p>
-              <p><strong>Completed Semesters:</strong> ${completedText}</p>
             </div>
           </div>
         `;
@@ -710,7 +711,7 @@
             <div class="doc-row">
               <div>
                 <strong>${doc.title}</strong>
-                <div class="doc-meta">${getStageLabel(doc.stageId)} — ${doc.fileName || "file"}</div>
+                <div class="doc-meta">${getEducationLabel(doc.stageId)} — ${doc.fileName || "file"}</div>
               </div>
               <div class="doc-actions">${renderDocActionButtons(doc, "full")}</div>
             </div>
@@ -873,7 +874,7 @@
             <div class="doc-row">
               <div>
                 <strong>${doc.title}</strong>
-                <div class="doc-meta">${getStageLabel(doc.stageId)} — ${doc.fileName || "file"}</div>
+                <div class="doc-meta">${getEducationLabel(doc.stageId)} — ${doc.fileName || "file"}</div>
               </div>
               <div class="doc-actions">${renderDocActionButtons(doc, "full")}</div>
             </div>
@@ -894,33 +895,30 @@
       function toggleSemesterUI() {
         const active = studyingCheckbox.checked;
         semesterFields.hidden = !active;
-        const plan =
-          typeof appMod.getMemberEducationPlan === "function"
-            ? appMod.getMemberEducationPlan(currentUser.id)
-            : null;
-        const sems = plan ? plan.completedSemesters : [];
+        const semNum = Number(semesterInput.value) || null;
+        const sems =
+          active && typeof logicMod.getCompletedSemesterRequirements === "function"
+            ? logicMod.getCompletedSemesterRequirements(semNum)
+            : [];
         completedSemList.innerHTML = sems.length
           ? `<p>Completed semesters requiring Result, Start Date &amp; End Date: ${sems.map((s) => s.label).join(", ")}</p>`
           : "";
       }
 
       function renderUploadFieldsOnly() {
-        const plan =
-          typeof appMod.getMemberEducationPlan === "function"
-            ? appMod.getMemberEducationPlan(currentUser.id)
-            : null;
-        const reqDocs = [...(plan?.requiredDocuments || [])];
+        const selectedLevelId = eduSelect.value || currentUser.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
+        const reqDocs = [...getRequiredDocsForSelectedState(selectedLevelId)];
+
         if (hasCnicCheckbox.checked) {
-          reqDocs.push({
-            id: "cnic_card",
-            stageId: "general",
-            stageLabel: "Identity",
-            title: "CNIC / Smart Card"
+          reqDocs.unshift({
+            stageId: selectedLevelId,
+            stageLabel: getEducationLabel(selectedLevelId),
+            title: "CNIC Card"
           });
         }
 
         if (!reqDocs.length) {
-          requiredUploadFields.innerHTML = "<p>No required documents listed for your current selection.</p>";
+          requiredUploadFields.innerHTML = "<p>No required documents for this education level.</p>";
           return;
         }
 
@@ -929,26 +927,36 @@
         requiredUploadFields.innerHTML = reqDocs
           .map((item, idx) => {
             const matched = existingDocs.find(
-              (d) => d.stageId === item.stageId && d.title === item.title
+              (d) =>
+                d.title === item.title &&
+                (d.stageId === item.stageId || d.stageId === "identity" || d.stageId === "general")
             );
             const isUploaded = Boolean(matched);
+            const inputId = `req-doc-file-${idx}`;
+
             return `
-              <div class="upload-field-row">
-                <div>
-                  <strong>${item.title}</strong>
-                  <div class="doc-meta">${item.stageLabel}${
-                    isUploaded
-                      ? ` — Uploaded (${matched.fileName}) • Locked (Update/Delete in My Documents)`
-                      : " — Not uploaded yet"
-                  }</div>
+              <div class="upload-field-row" style="display:flex; flex-direction:column; align-items:stretch; gap:0.45rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+                  <label for="${inputId}" style="margin:0; font-size:0.95rem;">
+                    ${idx + 1}. ${item.title}
+                  </label>
+                  <span class="doc-meta" style="font-size:0.8rem;">
+                    ${isUploaded ? `Uploaded: ${matched.fileName}` : item.stageLabel}
+                  </span>
                 </div>
                 <input
                   type="file"
+                  id="${inputId}"
                   data-req-index="${idx}"
                   data-stage-id="${item.stageId}"
                   data-doc-title="${item.title}"
                   ${isUploaded ? "disabled" : ""}
                 />
+                ${
+                  isUploaded
+                    ? `<small style="color:var(--muted);">Locked — Update ya Delete karne ke liye My Documents tab kholein.</small>`
+                    : ""
+                }
               </div>
             `;
           })
@@ -994,7 +1002,7 @@
         setAvatarDisplay(profileAvatarPreview, profileAvatarPlaceholder, draftAvatarDataUrl, "No Photo");
         syncNameAndAvatarLocks();
 
-        eduSelect.value = currentUser.educationLevel || "primary";
+        eduSelect.value = currentUser.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
         hasCnicCheckbox.checked = Boolean(currentUser.hasCnic);
         studyingCheckbox.checked = Boolean(currentUser.isCurrentlyStudying);
         semesterInput.value = currentUser.currentSemester || "";
@@ -1026,6 +1034,23 @@
         }
       });
 
+      eduSelect.addEventListener("change", async () => {
+        const newLevel = eduSelect.value;
+        activeMyDocStage = newLevel;
+        if (typeof appMod.updateMemberProfile === "function") {
+          await appMod.updateMemberProfile(currentUser.id, { educationLevel: newLevel });
+        } else {
+          currentUser.educationLevel = newLevel;
+        }
+        currentUser = (typeof appMod.getCurrentUser === "function" && appMod.getCurrentUser()) || {
+          ...currentUser,
+          educationLevel: newLevel
+        };
+        toggleSemesterUI();
+        renderUploadFieldsOnly();
+        renderMyDocumentsTab();
+      });
+
       hasCnicCheckbox.addEventListener("change", renderUploadFieldsOnly);
       studyingCheckbox.addEventListener("change", () => {
         toggleSemesterUI();
@@ -1034,6 +1059,7 @@
       semesterInput.addEventListener("input", () => {
         currentUser.currentSemester = Number(semesterInput.value) || null;
         toggleSemesterUI();
+        renderUploadFieldsOnly();
       });
 
       profileForm.addEventListener("submit", async (e) => {
@@ -1051,6 +1077,7 @@
         profileStatus.textContent = res.ok ? "Profile saved!" : res.error;
         if (res.ok) {
           currentUser = appMod.getCurrentUser() || currentUser;
+          activeMyDocStage = currentUser.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
           nameUnlockedForEdit = false;
           avatarUnlockedForEdit = false;
           renderTopbarUser();
@@ -1060,24 +1087,21 @@
       });
 
       function renderMyDocumentsTab() {
-        const stages = [{ id: "all", label: "All" }, ...DOCUMENT_STAGES];
-        myDocsStageTabsEl.innerHTML = stages
+        currentUser = appMod.getCurrentUser() || currentUser;
+        const currentLevel = currentUser.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
+        const allowedTabs = EDUCATION_LEVELS.filter((l) => l.id === currentLevel);
+        activeMyDocStage = allowedTabs[0]?.id || currentLevel;
+
+        myDocsStageTabsEl.innerHTML = allowedTabs
           .map(
             (st) =>
-              `<button type="button" data-my-stage="${st.id}" class="${activeMyDocStage === st.id ? "active" : ""}">${st.label}</button>`
+              `<button type="button" data-my-stage="${st.id}" class="active">${st.label}</button>`
           )
           .join("");
 
-        myDocsStageTabsEl.querySelectorAll("button[data-my-stage]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            activeMyDocStage = btn.dataset.myStage;
-            renderMyDocumentsTab();
-          });
-        });
-
-        const docs = appMod.getDocumentsForTab(activeMyDocStage, currentUser.id);
+        const docs = appMod.getDocumentsForTab(activeMyDocStage, currentUser.id) || [];
         if (!docs.length) {
-          myDocsStageListEl.innerHTML = "<p>No documents in this stage yet.</p>";
+          myDocsStageListEl.innerHTML = `<p>No documents uploaded for ${getEducationLabel(activeMyDocStage)} yet.</p>`;
           return;
         }
 
@@ -1087,7 +1111,7 @@
             <div class="doc-row">
               <div>
                 <strong>${doc.title}</strong>
-                <div class="doc-meta">${getStageLabel(doc.stageId)} — ${doc.fileName || "file"}</div>
+                <div class="doc-meta">${getEducationLabel(doc.stageId)} — ${doc.fileName || "file"}</div>
               </div>
               <div class="doc-actions">${renderDocActionButtons(doc, "uploaded_only")}</div>
             </div>
