@@ -326,16 +326,23 @@
       }
 
       function setAvatarDisplay(imgEl, placeholderEl, url, fallbackText = "No Photo") {
-        if (url) {
-          imgEl.src = url;
+        const cleanUrl = String(url || "").trim();
+        if (cleanUrl) {
+          imgEl.src = cleanUrl;
           imgEl.hidden = false;
-          if (placeholderEl) placeholderEl.hidden = true;
+          imgEl.style.display = "";
+          if (placeholderEl) {
+            placeholderEl.hidden = true;
+            placeholderEl.style.display = "none";
+          }
         } else {
           imgEl.removeAttribute("src");
           imgEl.hidden = true;
+          imgEl.style.display = "none";
           if (placeholderEl) {
             placeholderEl.textContent = fallbackText;
             placeholderEl.hidden = false;
+            placeholderEl.style.display = "";
           }
         }
       }
@@ -597,6 +604,7 @@
           if (res.ok) {
             renderSelectedMemberProfileAndDocs();
             renderOtherMemberDetail();
+            renderUploadFieldsOnly();
             renderMyDocumentsTab();
           }
         } catch (err) {
@@ -923,17 +931,19 @@
             const matched = existingDocs.find(
               (d) => d.stageId === item.stageId && d.title === item.title
             );
+            const isLocked = Boolean(matched);
             return `
               <div class="upload-field-row">
                 <div>
                   <strong>${item.title}</strong>
-                  <div class="doc-meta">${item.stageLabel}${matched ? ` — Uploaded (${matched.fileName})` : " — Not uploaded yet"}</div>
+                  <div class="doc-meta">${item.stageLabel}${isLocked ? ` — Uploaded (${matched.fileName}) • Locked (Update/Delete in My Documents)` : " — Not uploaded yet"}</div>
                 </div>
                 <input
                   type="file"
                   data-req-index="${idx}"
                   data-stage-id="${item.stageId}"
                   data-doc-title="${item.title}"
+                  ${isLocked ? "disabled" : ""}
                 />
               </div>
             `;
@@ -942,8 +952,10 @@
 
         requiredUploadFields.querySelectorAll('input[type="file"]').forEach((inputEl) => {
           inputEl.addEventListener("change", async () => {
+            if (inputEl.disabled) return;
             const file = inputEl.files?.[0];
             if (!file) return;
+            inputEl.disabled = true;
             try {
               const cloudUrl = await uploadFileSafe(file, `documents/${currentUser.id}`);
               const res = await appMod.uploadMemberDocument({
@@ -956,8 +968,11 @@
               if (res.ok) {
                 renderUploadFieldsOnly();
                 renderMyDocumentsTab();
+              } else {
+                inputEl.disabled = false;
               }
             } catch (err) {
+              inputEl.disabled = false;
               alert(err.message || "Failed to upload document.");
             }
           });
