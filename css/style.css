@@ -287,42 +287,37 @@ button.danger-btn:hover:not(:disabled) {
   font-weight: 600;
   font-size: 0.86rem;
   color: var(--ink);
+  max-width: 100%;
 }
 
+/* Lock ALL topbar / chip avatars so they never blow up */
+#current-user-banner img,
+.user-chip img,
 .nav-avatar,
-.member-detail-avatar,
-.topbar-avatar,
-.profile-thumb {
-  width: 30px;
-  height: 30px;
-  max-width: 30px;
-  max-height: 30px;
-  object-fit: cover;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.member-detail-avatar,
-.profile-thumb {
-  width: 68px;
-  height: 68px;
-  max-width: 68px;
-  max-height: 68px;
-  margin-bottom: 0.5rem;
-  border: 2px solid var(--accent);
+.topbar-avatar {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  max-width: 28px !important;
+  max-height: 28px !important;
+  object-fit: cover !important;
+  border-radius: 50% !important;
+  flex-shrink: 0 !important;
+  display: inline-block;
 }
 
 .nav-avatar-fallback {
-  display: inline-grid;
+  display: inline-grid !important;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 50% !important;
   background-color: var(--primary);
   color: #ffffff;
   font-weight: 700;
-  font-size: 0.82rem;
-  flex-shrink: 0;
+  font-size: 0.8rem;
+  flex-shrink: 0 !important;
 }
 
 #main-nav {
@@ -441,24 +436,35 @@ small {
   border: 1px solid var(--border);
 }
 
+/* Lock profile preview & member detail avatars */
 #profile-avatar-preview,
-#profile-avatar-placeholder {
-  width: 70px;
-  height: 70px;
-  max-width: 70px;
-  max-height: 70px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
+#profile-avatar-placeholder,
+.member-detail-avatar,
+.profile-thumb {
+  width: 68px !important;
+  height: 68px !important;
+  min-width: 68px !important;
+  min-height: 68px !important;
+  max-width: 68px !important;
+  max-height: 68px !important;
+  border-radius: 50% !important;
+  object-fit: cover !important;
+  flex-shrink: 0 !important;
+  border: 2px solid var(--accent);
 }
 
 #profile-avatar-placeholder {
-  display: grid;
+  display: inline-grid !important;
   place-items: center;
   background-color: var(--surface-hover);
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
+  text-align: center;
+}
+
+.member-detail-avatar {
+  margin-bottom: 0.5rem;
 }
 
 .announcement-card,
