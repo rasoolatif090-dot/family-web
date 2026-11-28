@@ -8,7 +8,10 @@
 </head>
 <body>
   <header id="topbar">
-    <div id="current-user-banner" class="user-chip">Loading...</div>
+    <div class="brand-wrap">
+      <img id="topbar-avatar" src="" alt="User Avatar" class="topbar-avatar" hidden />
+      <strong id="current-user-banner">Loading...</strong>
+    </div>
     <nav id="main-nav"></nav>
   </header>
 
@@ -17,10 +20,15 @@
     <section id="announcements-section" hidden>
       <h2>Announcements</h2>
       <form id="announcement-form" hidden>
-        <label for="ann-message">New Announcement</label>
-        <textarea id="ann-message" name="message" required placeholder="Write new announcement..."></textarea>
+        <label for="announcement-title">Title (Optional)</label>
+        <input type="text" id="announcement-title" placeholder="e.g. Family Gathering" />
+
+        <label for="announcement-message">Announcement</label>
+        <textarea id="announcement-message" rows="3" required placeholder="Write announcement for family members..."></textarea>
+
         <button type="submit">Post Announcement</button>
       </form>
+      <p id="announcement-status"></p>
       <div id="announcements-list"></div>
     </section>
 
@@ -126,24 +134,12 @@
     </section>
 
     <!-- In-Page Document Preview Modal -->
-    <div
-      id="doc-viewer-modal"
-      hidden
-      style="position:fixed; inset:0; z-index:50; background:rgba(27,40,54,0.72); display:flex; align-items:center; justify-content:center; padding:1rem;"
-    >
+    <div id="doc-viewer-modal" hidden style="position:fixed; inset:0; z-index:50; background:rgba(30,27,46,0.72); display:flex; align-items:center; justify-content:center; padding:1rem;">
       <div style="background:var(--surface-card); border:1px solid var(--border); border-radius:var(--radius-lg); max-width:820px; width:100%; max-height:88vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:var(--shadow);">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.85rem 1.1rem; border-bottom:1px solid var(--border); background:var(--surface-input);">
           <strong id="doc-viewer-title">Document Preview</strong>
-          <div style="display:flex; gap:0.5rem; align-items:center;">
-            <a
-              id="doc-viewer-newtab"
-              href="#"
-              target="_blank"
-              rel="noopener noreferrer"
-              style="padding:0.45rem 0.8rem; border-radius:var(--radius-sm); background:var(--primary); color:#ffffff; text-decoration:none; font-size:0.85rem; font-weight:600;"
-            >
-              Open in Tab
-            </a>
+          <div style="display:flex; gap:0.5rem;">
+            <a id="doc-viewer-newtab" href="#" target="_blank" rel="noopener noreferrer" style="padding:0.45rem 0.8rem; border-radius:var(--radius-sm); background:var(--primary); color:#f7efe6; text-decoration:none; font-size:0.85rem; font-weight:600;">Open in Tab</a>
             <button type="button" id="doc-viewer-close" class="danger-btn">Close</button>
           </div>
         </div>
@@ -157,222 +153,155 @@
       initApp,
       getCurrentUser,
       logoutMember,
-      updateMemberProfile,
       grantMemberAccess,
       setOtherProfileEditAccess,
       setOtherDocsEditAccess,
       removeMember,
+      updateMemberProfile,
       getMemberEducationPlan,
       uploadMemberDocument,
-      getDocumentsForTab,
       updateDocumentFile,
       deleteDocumentById,
+      getDocumentsForTab,
       addAnnouncement,
       getAnnouncements,
-      getGalleryView,
       addGalleryPost,
       deleteGalleryPost,
-      getState,
-      uploadFileToCloud
+      getGalleryView,
+      uploadFileToCloud,
+      getState
     } from "./js/app.js";
-    import { EDUCATION_LEVELS } from "./js/logic.js";
-
-    const THEME_OPTIONS = [
-      { value: "navy-light", label: "Navy & Light Blue" },
-      { value: "crimson-rose", label: "Crimson & Rose" },
-      { value: "royal-indigo", label: "Royal Indigo" },
-      { value: "emerald-teal", label: "Emerald Teal" },
-      { value: "sunset-amber", label: "Sunset Amber" },
-      { value: "midnight-slate", label: "Midnight Slate" }
-    ];
-
-    function getUserThemeKey(user) {
-      const id = user?.id || user?.email || "default";
-      return `family_theme_${id}`;
-    }
-
-    function applyUserTheme(user) {
-      const saved = localStorage.getItem(getUserThemeKey(user)) || "navy-light";
-      if (saved === "navy-light") {
-        document.body.removeAttribute("data-theme");
-      } else {
-        document.body.setAttribute("data-theme", saved);
-      }
-      return saved;
-    }
-
-    function ensureThemeSelectBeforeLogout(user, logoutBtn) {
-      const topbar = document.getElementById("topbar");
-      if (!topbar || !user) return;
-
-      let wrap = document.getElementById("user-theme-wrap");
-      if (!wrap) {
-        wrap = document.createElement("div");
-        wrap.id = "user-theme-wrap";
-        wrap.className = "theme-picker-wrap";
-
-        const select = document.createElement("select");
-        select.id = "user-theme-select";
-        select.className = "theme-picker-select";
-        select.setAttribute("aria-label", "Select Theme");
-
-        THEME_OPTIONS.forEach((opt) => {
-          const optionEl = document.createElement("option");
-          optionEl.value = opt.value;
-          optionEl.textContent = opt.label;
-          select.appendChild(optionEl);
-        });
-
-        select.addEventListener("change", () => {
-          localStorage.setItem(getUserThemeKey(user), select.value);
-          applyUserTheme(user);
-        });
-
-        wrap.appendChild(select);
-      }
-
-      if (logoutBtn && logoutBtn.parentElement === topbar) {
-        topbar.insertBefore(wrap, logoutBtn);
-        topbar.appendChild(logoutBtn);
-      } else {
-        topbar.appendChild(wrap);
-      }
-
-      const currentSelect = document.getElementById("user-theme-select");
-      if (currentSelect) {
-        currentSelect.value = applyUserTheme(user);
-      }
-    }
+    import {
+      EDUCATION_LEVELS,
+      DOCUMENT_STAGES,
+      canViewDocument
+    } from "./js/logic.js";
 
     await initApp();
     let currentUser = getCurrentUser();
 
     if (!currentUser) {
-      window.location.replace("./index.html");
-    } else {
-      applyUserTheme(currentUser);
+      window.location.href = "./index.html";
+    }
 
-      const isAdmin = currentUser.role === "admin";
-      let selectedMemberId = null;
-      let inspectedOtherMemberId = null;
-      let activeMyDocStage = null;
-      let pendingReplaceDocId = null;
-      let pendingAvatarUrl = currentUser.avatarUrl || "";
-      let nameLocked = Boolean(currentUser.name);
-      let avatarLocked = Boolean(currentUser.avatarUrl);
+    const bannerEl = document.getElementById("current-user-banner");
+    const topbarAvatarEl = document.getElementById("topbar-avatar");
+    const navEl = document.getElementById("main-nav");
 
-      const navEl = document.getElementById("main-nav");
-      const bannerEl = document.getElementById("current-user-banner");
-      const annSection = document.getElementById("announcements-section");
-      const annForm = document.getElementById("announcement-form");
-      const annList = document.getElementById("announcements-list");
-      const membersSection = document.getElementById("members-section");
-      const membersListEl = document.getElementById("members-list");
-      const memberProfilePanel = document.getElementById("member-profile-panel");
-      const memberProfileHeading = document.getElementById("member-profile-heading");
-      const memberProfileDetails = document.getElementById("member-profile-details");
-      const memberDocsList = document.getElementById("member-documents-list");
-      const otherMembersSection = document.getElementById("other-members-section");
-      const otherMembersListEl = document.getElementById("other-members-list");
-      const otherMemberDetailPanel = document.getElementById("other-member-detail-panel");
-      const otherMemberHeading = document.getElementById("other-member-heading");
-      const otherMemberInfo = document.getElementById("other-member-info");
-      const otherMemberDocsList = document.getElementById("other-member-docs-list");
-      const gallerySection = document.getElementById("gallery-section");
-      const galleryForm = document.getElementById("admin-gallery-form");
-      const galleryPhotoInput = document.getElementById("gallery-photo-input");
-      const galleryCaptionInput = document.getElementById("gallery-caption-input");
-      const galleryStatus = document.getElementById("gallery-status");
-      const galleryList = document.getElementById("gallery-list");
-      const profileSection = document.getElementById("profile-section");
-      const profileForm = document.getElementById("profile-form");
-      const profileStatus = document.getElementById("profile-status");
-      const profileNameInput = document.getElementById("profile-name");
-      const unlockNameBtn = document.getElementById("unlock-name-btn");
-      const avatarInput = document.getElementById("profile-avatar-input");
-      const unlockAvatarBtn = document.getElementById("unlock-avatar-btn");
-      const avatarPreview = document.getElementById("profile-avatar-preview");
-      const avatarPlaceholder = document.getElementById("profile-avatar-placeholder");
-      const eduSelect = document.getElementById("profile-education");
-      const hasCnicCheckbox = document.getElementById("profile-has-cnic");
-      const studyingCheckbox = document.getElementById("profile-studying");
-      const semesterFields = document.getElementById("semester-fields");
-      const semesterInput = document.getElementById("profile-semester");
-      const completedSemList = document.getElementById("completed-semesters-list");
-      const reqUploadFieldsEl = document.getElementById("required-upload-fields");
-      const myDocsSection = document.getElementById("my-documents-section");
-      const myDocStageTabsEl = document.getElementById("my-doc-stage-tabs");
-      const myDocsStageListEl = document.getElementById("my-documents-stage-list");
-      const replaceFileInput = document.getElementById("doc-replace-file-input");
+    const announcementsSection = document.getElementById("announcements-section");
+    const announcementForm = document.getElementById("announcement-form");
+    const announcementTitleInput = document.getElementById("announcement-title");
+    const announcementMessageInput = document.getElementById("announcement-message");
+    const announcementStatusEl = document.getElementById("announcement-status");
+    const announcementsListEl = document.getElementById("announcements-list");
 
-      const docViewerModal = document.getElementById("doc-viewer-modal");
-      const docViewerTitle = document.getElementById("doc-viewer-title");
-      const docViewerBody = document.getElementById("doc-viewer-body");
-      const docViewerNewTab = document.getElementById("doc-viewer-newtab");
-      const docViewerClose = document.getElementById("doc-viewer-close");
+    const membersSection = document.getElementById("members-section");
+    const membersListEl = document.getElementById("members-list");
+    const memberProfilePanel = document.getElementById("member-profile-panel");
+    const memberProfileHeading = document.getElementById("member-profile-heading");
+    const memberProfileDetails = document.getElementById("member-profile-details");
+    const memberDocumentsList = document.getElementById("member-documents-list");
 
-      EDUCATION_LEVELS.forEach((lvl) => {
-        const opt = document.createElement("option");
-        opt.value = lvl.id;
-        opt.textContent = lvl.label;
-        eduSelect.appendChild(opt);
-      });
+    const otherMembersSection = document.getElementById("other-members-section");
+    const otherMembersListEl = document.getElementById("other-members-list");
+    const otherMemberDetailPanel = document.getElementById("other-member-detail-panel");
+    const otherMemberHeading = document.getElementById("other-member-heading");
+    const otherMemberInfo = document.getElementById("other-member-info");
+    const otherMemberDocsList = document.getElementById("other-member-docs-list");
 
-      function syncProfileFieldLocks() {
-        profileNameInput.disabled = nameLocked;
-        unlockNameBtn.hidden = !nameLocked;
+    const profileSection = document.getElementById("profile-section");
+    const profileForm = document.getElementById("profile-form");
+    const profileNameInput = document.getElementById("profile-name");
+    const unlockNameBtn = document.getElementById("unlock-name-btn");
+    const profileAvatarInput = document.getElementById("profile-avatar-input");
+    const unlockAvatarBtn = document.getElementById("unlock-avatar-btn");
+    const profileAvatarPreview = document.getElementById("profile-avatar-preview");
+    const profileAvatarPlaceholder = document.getElementById("profile-avatar-placeholder");
+    const eduSelect = document.getElementById("profile-education");
+    const hasCnicCheckbox = document.getElementById("profile-has-cnic");
+    const studyingCheckbox = document.getElementById("profile-studying");
+    const semesterFields = document.getElementById("semester-fields");
+    const semesterInput = document.getElementById("profile-semester");
+    const completedSemList = document.getElementById("completed-semesters-list");
+    const profileStatus = document.getElementById("profile-status");
+    const requiredUploadFields = document.getElementById("required-upload-fields");
 
-        avatarInput.disabled = avatarLocked;
-        unlockAvatarBtn.hidden = !avatarLocked;
-      }
+    const myDocsSection = document.getElementById("my-documents-section");
+    const myDocsStageTabsEl = document.getElementById("my-doc-stage-tabs");
+    const myDocsStageListEl = document.getElementById("my-documents-stage-list");
+    const replaceFileInput = document.getElementById("doc-replace-file-input");
 
-      function renderTopBanner() {
-        currentUser = getCurrentUser();
-        const initials = (currentUser.name || "U").trim().charAt(0).toUpperCase();
-        const logoHtml = currentUser.avatarUrl
-          ? `<img class="nav-avatar" src="${currentUser.avatarUrl}" alt="${currentUser.name}" />`
-          : `<span class="nav-avatar-fallback">${initials}</span>`;
+    const gallerySection = document.getElementById("gallery-section");
+    const galleryForm = document.getElementById("admin-gallery-form");
+    const galleryPhotoInput = document.getElementById("gallery-photo-input");
+    const galleryCaptionInput = document.getElementById("gallery-caption-input");
+    const galleryStatus = document.getElementById("gallery-status");
+    const galleryList = document.getElementById("gallery-list");
 
-        bannerEl.innerHTML = `${logoHtml}<span>${currentUser.name} (${currentUser.role})</span>`;
-      }
+    const docViewerModal = document.getElementById("doc-viewer-modal");
+    const docViewerTitle = document.getElementById("doc-viewer-title");
+    const docViewerBody = document.getElementById("doc-viewer-body");
+    const docViewerNewTab = document.getElementById("doc-viewer-newtab");
+    const docViewerClose = document.getElementById("doc-viewer-close");
 
-      function syncAvatarPreview(url) {
-        if (url) {
-          avatarPreview.src = url;
-          avatarPreview.hidden = false;
-          avatarPlaceholder.hidden = true;
-        } else {
-          avatarPreview.src = "";
-          avatarPreview.hidden = true;
-          avatarPlaceholder.hidden = false;
+    let selectedAdminMemberId = null;
+    let selectedOtherMemberId = null;
+    let activeMyDocStage = "all";
+    let pendingReplaceDocId = null;
+    let draftAvatarDataUrl = currentUser?.avatarUrl || "";
+    let nameUnlockedForEdit = !currentUser?.name;
+    let avatarUnlockedForEdit = !currentUser?.avatarUrl;
+
+    EDUCATION_LEVELS.forEach((lvl) => {
+      const opt = document.createElement("option");
+      opt.value = lvl.id;
+      opt.textContent = lvl.label;
+      eduSelect.appendChild(opt);
+    });
+
+    function getEducationLabel(levelId) {
+      return EDUCATION_LEVELS.find((l) => l.id === levelId)?.label || levelId || "Primary";
+    }
+
+    function getStageLabel(stageId) {
+      return DOCUMENT_STAGES.find((s) => s.id === stageId)?.label || stageId || "General";
+    }
+
+    function setAvatarDisplay(imgEl, placeholderEl, url, fallbackText = "No Photo") {
+      if (url) {
+        imgEl.src = url;
+        imgEl.hidden = false;
+        if (placeholderEl) placeholderEl.hidden = true;
+      } else {
+        imgEl.removeAttribute("src");
+        imgEl.hidden = true;
+        if (placeholderEl) {
+          placeholderEl.textContent = fallbackText;
+          placeholderEl.hidden = false;
         }
       }
+    }
 
-      function showTab(tabId) {
-        [
-          annSection,
-          membersSection,
-          otherMembersSection,
-          profileSection,
-          myDocsSection,
-          gallerySection
-        ].forEach((sec) => {
-          sec.hidden = sec.id !== tabId;
-        });
-
-        navEl.querySelectorAll("button[data-tab-target]").forEach((btn) => {
-          btn.classList.toggle("active", btn.dataset.tabTarget === tabId);
-        });
-
-        if (tabId === "my-documents-section" && !isAdmin) {
-          renderMyDocumentsTab();
-        }
+    function syncNameAndAvatarLocks() {
+      const hasExistingName = Boolean((currentUser.name || "").trim());
+      if (!hasExistingName) {
+        nameUnlockedForEdit = true;
       }
+      profileNameInput.readOnly = hasExistingName && !nameUnlockedForEdit;
+      unlockNameBtn.hidden = !hasExistingName || nameUnlockedForEdit;
 
-      function buildNav() {
-        navEl.innerHTML = "";
+      const hasExistingAvatar = Boolean(draftAvatarDataUrl);
+      if (!hasExistingAvatar) {
+        avatarUnlockedForEdit = true;
+      }
+      profileAvatarInput.disabled = hasExistingAvatar && !avatarUnlockedForEdit;
+      unlockAvatarBtn.hidden = !hasExistingAvatar || avatarUnlockedForEdit;
+    }
 
-        const tabs = isAdmin
+    function buildNav() {
+      navEl.innerHTML = "";
+      const tabs =
+        currentUser.role === "admin"
           ? [
               { id: "announcements-section", label: "Announcements" },
               { id: "members-section", label: "Family Members" },
@@ -380,757 +309,778 @@
             ]
           : [
               { id: "announcements-section", label: "Announcements" },
-              { id: "profile-section", label: "My Profile & Education" },
+              { id: "profile-section", label: "My Profile" },
               { id: "my-documents-section", label: "My Documents" },
               { id: "other-members-section", label: "Other Members" },
               { id: "gallery-section", label: "Gallery" }
             ];
 
-        tabs.forEach((t) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.textContent = t.label;
-          btn.dataset.tabTarget = t.id;
-          btn.addEventListener("click", () => showTab(t.id));
-          navEl.appendChild(btn);
-        });
+      tabs.forEach((t, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.section = t.id;
+        btn.textContent = t.label;
+        if (idx === 0) btn.classList.add("active");
+        btn.addEventListener("click", () => activateSection(t.id));
+        navEl.appendChild(btn);
+      });
 
-        const logoutBtn = document.createElement("button");
-        logoutBtn.type = "button";
-        logoutBtn.id = "logout-btn";
-        logoutBtn.textContent = "Logout";
-        logoutBtn.addEventListener("click", () => {
-          document.body.removeAttribute("data-theme");
-          logoutMember();
-          window.location.assign("./index.html");
-        });
+      const logoutBtn = document.createElement("button");
+      logoutBtn.type = "button";
+      logoutBtn.id = "logout-btn";
+      logoutBtn.textContent = "Logout";
+      logoutBtn.addEventListener("click", () => {
+        logoutMember();
+        window.location.href = "./index.html";
+      });
+      navEl.appendChild(logoutBtn);
+    }
 
-        document.getElementById("topbar").appendChild(logoutBtn);
-        return logoutBtn;
+    function activateSection(sectionId) {
+      document.querySelectorAll("main > section").forEach((sec) => {
+        sec.hidden = sec.id !== sectionId;
+      });
+      navEl.querySelectorAll("button[data-section]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.section === sectionId);
+      });
+
+      if (sectionId === "announcements-section") renderAnnouncements();
+      if (sectionId === "members-section") renderAdminMembersTab();
+      if (sectionId === "other-members-section") renderOtherMembersTab();
+      if (sectionId === "profile-section") renderSelfProfileTab();
+      if (sectionId === "my-documents-section") renderMyDocumentsTab();
+      if (sectionId === "gallery-section") renderGallery();
+    }
+
+    function renderAnnouncements() {
+      announcementForm.hidden = currentUser.role !== "admin";
+      const items = getAnnouncements();
+      if (!items.length) {
+        announcementsListEl.innerHTML = "<p>No announcements yet.</p>";
+        return;
       }
 
-      function renderDocActionButtons(doc, mode = "full") {
-        const actions = Array.isArray(doc.actions) ? doc.actions : ["view", "download"];
-        const allowedSet = new Set(actions);
-        const visibleActions =
-          mode === "uploaded_only"
-            ? ["view", "download", "update", "delete"].filter((act) => allowedSet.has(act))
-            : ["view", "download", "update", "delete"].filter((act) => allowedSet.has(act));
-
-        return visibleActions
-          .map((act) => {
-            const cls = act === "delete" ? ' class="danger-btn"' : "";
-            const label = act.charAt(0).toUpperCase() + act.slice(1);
-            return `<button type="button"${cls} data-doc-action="${act}" data-doc-id="${doc.id}">${label}</button>`;
-          })
-          .join(" ");
-      }
-
-      function openDocumentViewer(doc) {
-        docViewerTitle.textContent = `${doc.title} (${doc.fileName || "file"})`;
-
-        if (!doc.fileDataUrl) {
-          docViewerNewTab.removeAttribute("href");
-          docViewerBody.innerHTML = `
-            <div style="text-align:center; padding:1.5rem;">
-              <p><strong>File preview data available nahi hai.</strong></p>
-              <p style="color:var(--muted); font-size:0.9rem;">Is document ko delete karke dobara file upload karein.</p>
+      announcementsListEl.innerHTML = items
+        .map(
+          (a) => `
+          <article class="announcement-card">
+            <div class="announcement-meta">
+              <strong>${a.title || "Announcement"}</strong>
+              <span>${a.date || a.createdAt || ""}</span>
             </div>
-          `;
-          docViewerModal.hidden = false;
-          return;
-        }
+            <p>${a.message}</p>
+          </article>
+        `
+        )
+        .join("");
+    }
 
-        docViewerNewTab.href = doc.fileDataUrl;
+    announcementForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      announcementStatusEl.textContent = "";
+      const res = await addAnnouncement({
+        title: announcementTitleInput.value,
+        message: announcementMessageInput.value
+      });
+      if (!res.ok) {
+        announcementStatusEl.textContent = res.error;
+        return;
+      }
+      announcementForm.reset();
+      announcementStatusEl.textContent = "Announcement posted.";
+      renderAnnouncements();
+    });
 
-        const isImage =
-          doc.fileDataUrl.startsWith("data:image/") ||
-          /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(doc.fileName || "") ||
-          /\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/i.test(doc.fileDataUrl);
+    function renderDocActionButtons(doc, mode = "full") {
+      const actions = Array.isArray(doc.actions) ? doc.actions : ["view", "download"];
+      const allowedSet = new Set(actions);
+      const list =
+        mode === "uploaded_only"
+          ? ["view", "download", "update", "delete"].filter((act) => allowedSet.has(act))
+          : ["view", "download", "update", "delete"].filter((act) => allowedSet.has(act));
 
-        if (isImage) {
-          docViewerBody.innerHTML = `<img src="${doc.fileDataUrl}" alt="${doc.title}" style="max-width:100%; max-height:68vh; object-fit:contain; border-radius:8px;" />`;
-        } else {
-          docViewerBody.innerHTML = `<iframe src="${doc.fileDataUrl}" title="${doc.title}" style="width:100%; height:68vh; border:1px solid var(--border); border-radius:8px; background:var(--surface-input);"></iframe>`;
-        }
+      return list
+        .map((act) => {
+          const cls = act === "delete" ? ' class="danger-btn"' : "";
+          const label = act.charAt(0).toUpperCase() + act.slice(1);
+          return `<button type="button"${cls} data-doc-action="${act}" data-doc-id="${doc.id}">${label}</button>`;
+        })
+        .join(" ");
+    }
 
+    function openDocumentViewer(doc) {
+      docViewerTitle.textContent = `${doc.title} (${doc.fileName || "file"})`;
+
+      if (!doc.fileDataUrl) {
+        docViewerNewTab.removeAttribute("href");
+        docViewerBody.innerHTML = `
+          <div style="text-align:center; padding:1.5rem;">
+            <p><strong>File preview data available nahi hai.</strong></p>
+            <p style="color:var(--muted); font-size:0.9rem;">Dobara file upload karke try karein.</p>
+          </div>
+        `;
         docViewerModal.hidden = false;
+        return;
       }
 
-      docViewerClose.addEventListener("click", () => {
+      docViewerNewTab.href = doc.fileDataUrl;
+
+      const isImage =
+        doc.fileDataUrl.startsWith("data:image/") ||
+        /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(doc.fileName || doc.fileDataUrl || "");
+
+      if (isImage) {
+        docViewerBody.innerHTML = `<img src="${doc.fileDataUrl}" alt="${doc.title}" style="max-width:100%; max-height:68vh; object-fit:contain; border-radius:8px;" />`;
+      } else {
+        docViewerBody.innerHTML = `<iframe src="${doc.fileDataUrl}" title="${doc.title}" style="width:100%; height:68vh; border:1px solid var(--border); border-radius:8px; background:#fff;"></iframe>`;
+      }
+
+      docViewerModal.hidden = false;
+    }
+
+    docViewerClose.addEventListener("click", () => {
+      docViewerModal.hidden = true;
+      docViewerBody.innerHTML = "";
+    });
+
+    docViewerModal.addEventListener("click", (e) => {
+      if (e.target === docViewerModal) {
         docViewerModal.hidden = true;
         docViewerBody.innerHTML = "";
-      });
-
-      docViewerModal.addEventListener("click", (e) => {
-        if (e.target === docViewerModal) {
-          docViewerModal.hidden = true;
-          docViewerBody.innerHTML = "";
-        }
-      });
-
-      function renderAnnouncements() {
-        annForm.hidden = !isAdmin;
-        const items = getAnnouncements();
-
-        if (items.length === 0) {
-          annList.innerHTML = "<p>No announcements yet.</p>";
-          return;
-        }
-
-        annList.innerHTML = items
-          .map(
-            (a) => `
-            <div class="announcement-card">
-              <p>${a.message}</p>
-              <small>${a.date || a.createdAt || ""}</small>
-            </div>
-          `
-          )
-          .join("");
       }
+    });
 
-      function renderSelectedMemberProfileAndDocs() {
-        if (!isAdmin || !selectedMemberId) {
-          memberProfilePanel.hidden = true;
+    async function handleDocActionClick(e) {
+      const btn = e.target.closest("button[data-doc-action]");
+      if (!btn) return;
+      const action = btn.dataset.docAction;
+      const docId = btn.dataset.docId;
+      const doc = getDocumentsForTab("all").find((d) => d.id === docId);
+      if (!doc) return;
+
+      if (action === "view") {
+        openDocumentViewer(doc);
+      } else if (action === "download") {
+        if (!doc.fileDataUrl) {
+          alert(`No downloadable file data found for "${doc.title}".`);
           return;
         }
 
-        const state = getState();
-        const member = state.members.find(
-          (m) => m.id === selectedMemberId && m.role !== "admin" && m.hasAccess
-        );
-        if (!member) {
-          memberProfilePanel.hidden = true;
+        const downloadName = doc.fileName || doc.title || "document";
+
+        if (doc.fileDataUrl.startsWith("data:") || doc.fileDataUrl.startsWith("blob:")) {
+          const link = document.createElement("a");
+          link.href = doc.fileDataUrl;
+          link.download = downloadName;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
           return;
         }
 
-        memberProfilePanel.hidden = false;
-        memberProfileHeading.textContent = `${member.name} — Profile`;
-        memberProfileDetails.innerHTML = `
-          ${member.avatarUrl ? `<img class="member-detail-avatar" src="${member.avatarUrl}" alt="${member.name}" />` : ""}
-          <p><strong>Name:</strong> ${member.name}</p>
-          <p><strong>Username:</strong> ${member.username}</p>
-          <p><strong>Relation to Atif:</strong> ${member.profile?.relation || "—"}</p>
-          <p><strong>Education:</strong> ${member.educationLevel || "—"}</p>
-          <p><strong>CNIC Applicable:</strong> ${member.hasCnic ? "Yes" : "No"}</p>
-          <p><strong>Semester:</strong> ${member.currentSemester || "—"}</p>
-        `;
+        try {
+          const resp = await fetch(doc.fileDataUrl);
+          if (!resp.ok) throw new Error("Failed to fetch file");
+          const blob = await resp.blob();
+          const blobUrl = URL.createObjectURL(blob);
 
-        const docs = getDocumentsForTab("all", member.id);
-        if (docs.length === 0) {
-          memberDocsList.innerHTML = "<p>No documents uploaded by this member yet.</p>";
-          return;
+          const link = document.createElement("a");
+          link.href = blobUrl;
+          link.download = downloadName;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+        } catch {
+          window.open(doc.fileDataUrl, "_blank", "noopener,noreferrer");
         }
-
-        memberDocsList.innerHTML = docs
-          .map(
-            (doc) => `
-            <div class="doc-row">
-              <span><strong>${doc.title}</strong> (${doc.fileName || "file"})</span>
-              <div class="doc-actions">${renderDocActionButtons(doc)}</div>
-            </div>
-          `
-          )
-          .join("");
+      } else if (action === "update") {
+        pendingReplaceDocId = doc.id;
+        replaceFileInput.value = "";
+        replaceFileInput.click();
+      } else if (action === "delete") {
+        const res = await deleteDocumentById(docId);
+        if (res.ok) {
+          renderSelectedMemberProfileAndDocs();
+          renderOtherMemberDetail();
+          renderUploadFieldsOnly();
+          renderMyDocumentsTab();
+        }
       }
+    }
 
-      function renderMembersList() {
-        if (!isAdmin) return;
-        const state = getState();
-        const familyMembers = state.members.filter((m) => m.role !== "admin");
-        membersListEl.innerHTML = "";
+    replaceFileInput.addEventListener("change", async () => {
+      const file = replaceFileInput.files?.[0];
+      if (!file || !pendingReplaceDocId) return;
 
-        if (familyMembers.length === 0) {
-          membersListEl.innerHTML = "<p>No registered family members yet.</p>";
-          memberProfilePanel.hidden = true;
-          return;
-        }
-
-        familyMembers.forEach((m) => {
-          const canEditOthers = Boolean(m.canEditOtherProfiles);
-          const canEditDocs = Boolean(m.canEditOtherDocs);
-
-          const row = document.createElement("div");
-          row.className = "member-row";
-          row.innerHTML = `
-            <div>
-              <strong>${m.name}</strong> (@${m.username}) —
-              <span>${m.profile?.relation || "—"}</span> |
-              <span>${m.hasAccess ? "Approved" : "Pending"}</span>
-            </div>
-            <div class="member-actions">
-              ${
-                m.hasAccess
-                  ? `<button type="button" data-open-profile="${m.id}">Profile</button>`
-                  : `<button type="button" data-grant-access="${m.id}">Approve Access</button>`
-              }
-              <button type="button" data-other-edit="${m.id}" data-allow="${!canEditOthers}">
-                ${canEditOthers ? "Revoke Edit Others" : "Allow Edit Others"}
-              </button>
-              <button type="button" data-other-docs="${m.id}" data-allow="${!canEditDocs}">
-                ${canEditDocs ? "Revoke Edit/Delete Docs" : "Allow Edit/Delete Docs"}
-              </button>
-              <button type="button" class="danger-btn" data-remove-member="${m.id}">Remove</button>
-            </div>
-          `;
-          membersListEl.appendChild(row);
+      try {
+        const cloudUrl = await uploadFileToCloud(file, `documents/${currentUser.id}`);
+        const res = await updateDocumentFile(pendingReplaceDocId, {
+          fileName: file.name,
+          fileDataUrl: cloudUrl
         });
+        pendingReplaceDocId = null;
+        if (res.ok) {
+          renderSelectedMemberProfileAndDocs();
+          renderOtherMemberDetail();
+          renderMyDocumentsTab();
+        }
+      } catch (err) {
+        alert(err.message || "Failed to update document.");
+      }
+    });
 
-        renderSelectedMemberProfileAndDocs();
+    function renderAdminMembersTab() {
+      if (currentUser.role !== "admin") return;
+      const state = getState();
+      const nonAdminMembers = state.members.filter((m) => m.role !== "admin");
+
+      if (!nonAdminMembers.length) {
+        membersListEl.innerHTML = "<p>No family members registered yet.</p>";
+        memberProfilePanel.hidden = true;
+        return;
       }
 
-      function renderOtherMemberDetail() {
-        if (isAdmin || !inspectedOtherMemberId) {
-          otherMemberDetailPanel.hidden = true;
-          return;
-        }
-
-        const state = getState();
-        const member = state.members.find(
-          (m) => m.id === inspectedOtherMemberId && m.role !== "admin" && m.hasAccess
-        );
-        if (!member) {
-          otherMemberDetailPanel.hidden = true;
-          return;
-        }
-
-        otherMemberDetailPanel.hidden = false;
-        otherMemberHeading.textContent = `${member.name} — Profile`;
-        otherMemberInfo.innerHTML = `
-          ${member.avatarUrl ? `<img class="member-detail-avatar" src="${member.avatarUrl}" alt="${member.name}" />` : ""}
-          <p><strong>Name:</strong> ${member.name}</p>
-          <p><strong>Relation to Atif:</strong> ${member.profile?.relation || "—"}</p>
-          <p><strong>Education Level:</strong> ${member.educationLevel || "—"}</p>
-          <p><strong>Currently Studying:</strong> ${member.isCurrentlyStudying ? "Yes" : "No"}</p>
-          <p><strong>Current Semester:</strong> ${member.currentSemester || "—"}</p>
-        `;
-
-        const docs = getDocumentsForTab("all", member.id);
-        if (docs.length === 0) {
-          otherMemberDocsList.innerHTML = "<p>No documents available for this member.</p>";
-          return;
-        }
-
-        otherMemberDocsList.innerHTML = docs
-          .map(
-            (doc) => `
-            <div class="doc-row">
-              <span><strong>${doc.title}</strong> (${doc.fileName || "file"})</span>
-              <div class="doc-actions">${renderDocActionButtons(doc)}</div>
-            </div>
-          `
-          )
-          .join("");
-      }
-
-      function renderOtherMembersList() {
-        if (isAdmin) return;
-        const state = getState();
-        const others = state.members.filter(
-          (m) => m.id !== currentUser.id && m.role !== "admin" && m.hasAccess
-        );
-
-        if (others.length === 0) {
-          otherMembersListEl.innerHTML = "<p>No other approved family members yet.</p>";
-          otherMemberDetailPanel.hidden = true;
-          return;
-        }
-
-        otherMembersListEl.innerHTML = others
-          .map(
-            (m) => `
+      membersListEl.innerHTML = nonAdminMembers
+        .map((m) => {
+          const statusText = m.hasAccess ? "Approved" : "Pending";
+          const otherProfAllowed = Boolean(m.canEditOtherProfiles);
+          return `
             <div class="member-row">
               <div>
-                <strong>${m.name}</strong> — <span>${m.profile?.relation || "—"}</span>
+                <strong>${m.name || "Unnamed Member"}</strong> (@${m.username || "—"})
+                <div class="member-meta">
+                  Relation: <strong>${m.profile?.relation || "—"}</strong> |
+                  Status: <strong>${statusText}</strong> |
+                  Edit Other Profiles: <strong>${otherProfAllowed ? "Allowed" : "No"}</strong>
+                </div>
               </div>
-              <button type="button" data-inspect-member="${m.id}">Profile</button>
+              <div class="member-actions">
+                <button type="button" data-grant-id="${m.id}" data-next-access="${!m.hasAccess}">
+                  ${m.hasAccess ? "Revoke Access" : "Grant Access"}
+                </button>
+                <button type="button" data-other-prof-id="${m.id}" data-allow-other-prof="${!otherProfAllowed}">
+                  ${otherProfAllowed ? "Revoke Edit Others" : "Allow Edit Others"}
+                </button>
+                <button type="button" data-open-profile-id="${m.id}">Profile</button>
+                <button type="button" class="danger-btn" data-remove-member-id="${m.id}">Remove</button>
+              </div>
             </div>
-          `
-          )
-          .join("");
+          `;
+        })
+        .join("");
 
-        renderOtherMemberDetail();
+      if (selectedAdminMemberId && nonAdminMembers.some((m) => m.id === selectedAdminMemberId)) {
+        renderSelectedMemberProfileAndDocs();
+      } else {
+        selectedAdminMemberId = null;
+        memberProfilePanel.hidden = true;
       }
-
-      function toggleSemesterUI() {
-        if (isAdmin) return;
-        const active = studyingCheckbox.checked;
-        semesterFields.hidden = !active;
-        const plan = getMemberEducationPlan(currentUser.id);
-        const sems = plan ? plan.completedSemesters : [];
-        completedSemList.innerHTML = sems.length
-          ? `<p>Completed semesters requiring Result, Start Date &amp; End Date: ${sems.map((s) => s.label).join(", ")}</p>`
-          : "";
-      }
-
-      function getMemberStages() {
-        const plan = getMemberEducationPlan(currentUser.id);
-        const stages = [];
-
-        if (hasCnicCheckbox.checked) {
-          stages.push({ id: "identity", label: "Identity / CNIC" });
-        }
-
-        const seen = new Set(stages.map((s) => s.id));
-        (plan?.requiredDocuments || []).forEach((item) => {
-          if (!seen.has(item.stageId)) {
-            seen.add(item.stageId);
-            stages.push({ id: item.stageId, label: item.stageLabel });
-          }
-        });
-
-        return stages;
-      }
-
-      function renderUploadFieldsOnly() {
-        if (isAdmin) return;
-
-        const plan = getMemberEducationPlan(currentUser.id);
-        const allRequired = [...(plan?.requiredDocuments || [])];
-
-        if (hasCnicCheckbox.checked) {
-          allRequired.unshift({
-            stageId: "identity",
-            stageLabel: "Identity / CNIC",
-            title: "CNIC Card"
-          });
-        }
-
-        const existingMyDocs = getDocumentsForTab("all", currentUser.id);
-
-        if (allRequired.length === 0) {
-          reqUploadFieldsEl.innerHTML = "<p>No upload fields for this selection.</p>";
-          return;
-        }
-
-        reqUploadFieldsEl.innerHTML = allRequired
-          .map((item) => {
-            const uploaded = existingMyDocs.find(
-              (d) => d.stageId === item.stageId && d.title === item.title
-            );
-            const statusText = uploaded
-              ? `<small style="color:var(--success);">Uploaded: ${uploaded.fileName} (Locked — manage in My Documents)</small>`
-              : `<small style="color:var(--muted);">Not uploaded yet</small>`;
-
-            return `
-              <div class="doc-row" style="margin-bottom:0.55rem;">
-                <div>
-                  <strong>[${item.stageLabel}] ${item.title}</strong><br />
-                  ${statusText}
-                </div>
-                <div>
-                  <input
-                    type="file"
-                    data-upload-stage="${item.stageId}"
-                    data-upload-title="${item.title}"
-                    ${uploaded ? "disabled" : ""}
-                    aria-label="Upload ${item.title}"
-                  />
-                </div>
-              </div>
-            `;
-          })
-          .join("");
-      }
-
-      function renderMyDocumentsTab() {
-        if (isAdmin) return;
-        currentUser = getCurrentUser();
-        const stages = getMemberStages();
-
-        if (stages.length === 0) {
-          myDocStageTabsEl.innerHTML = "";
-          myDocsStageListEl.innerHTML = "<p>Select an education level or CNIC option in My Profile &amp; Education.</p>";
-          return;
-        }
-
-        if (!activeMyDocStage || !stages.some((s) => s.id === activeMyDocStage)) {
-          activeMyDocStage = stages[0].id;
-        }
-
-        myDocStageTabsEl.innerHTML = stages
-          .map(
-            (st) => `
-            <button
-              type="button"
-              data-my-stage="${st.id}"
-              class="${st.id === activeMyDocStage ? "active" : ""}"
-            >
-              ${st.label}
-            </button>
-          `
-          )
-          .join("");
-
-        const stageDocs = getDocumentsForTab(activeMyDocStage, currentUser.id);
-        if (stageDocs.length === 0) {
-          myDocsStageListEl.innerHTML = "<p>No documents uploaded in this education tab yet.</p>";
-          return;
-        }
-
-        myDocsStageListEl.innerHTML = stageDocs
-          .map(
-            (doc) => `
-            <div class="doc-row">
-              <div>
-                <strong>${doc.title}</strong><br />
-                <small>${doc.fileName || "file"}</small>
-              </div>
-              <div class="doc-actions">${renderDocActionButtons(doc, "uploaded_only")}</div>
-            </div>
-          `
-          )
-          .join("");
-      }
-
-      function renderSelfProfile() {
-        if (isAdmin) return;
-        currentUser = getCurrentUser();
-        pendingAvatarUrl = currentUser.avatarUrl || "";
-        nameLocked = Boolean(currentUser.name);
-        avatarLocked = Boolean(currentUser.avatarUrl);
-        syncProfileFieldLocks();
-        syncAvatarPreview(pendingAvatarUrl);
-        profileNameInput.value = currentUser.name || "";
-        eduSelect.value = currentUser.educationLevel || "primary";
-        hasCnicCheckbox.checked = Boolean(currentUser.hasCnic);
-        studyingCheckbox.checked = Boolean(currentUser.isCurrentlyStudying);
-        semesterInput.value = currentUser.currentSemester || "";
-        toggleSemesterUI();
-        renderUploadFieldsOnly();
-      }
-
-      function renderGallery() {
-        const view = getGalleryView();
-        galleryForm.hidden = !view.canManage;
-
-        if (!view.allowed) {
-          galleryList.innerHTML = "<p>Gallery is restricted.</p>";
-          return;
-        }
-
-        if (!Array.isArray(view.items) || view.items.length === 0) {
-          galleryList.innerHTML = "<p>No gallery posts yet.</p>";
-          return;
-        }
-
-        galleryList.innerHTML = view.items
-          .map((post) => {
-            const author = post.authorName || "Atif";
-            const initial = author.trim().charAt(0).toUpperCase() || "A";
-            const postDate = post.date || "";
-            const deleteBtn = view.canManage
-              ? `<button type="button" class="danger-btn" data-delete-post="${post.id}">Delete</button>`
-              : "";
-
-            return `
-              <article class="fb-post-card">
-                <div class="fb-post-header">
-                  <div class="fb-post-author-wrap">
-                    <span class="fb-post-avatar">${initial}</span>
-                    <div>
-                      <strong class="fb-post-author">${author}</strong>
-                      <div class="fb-post-date">${postDate}</div>
-                    </div>
-                  </div>
-                  ${deleteBtn}
-                </div>
-                <p class="fb-post-caption">${post.title || ""}</p>
-                <img class="fb-post-image" src="${post.fileUrl}" alt="${post.title || "Family photo"}" />
-              </article>
-            `;
-          })
-          .join("");
-      }
-
-      async function handleDocActionClick(e) {
-        const btn = e.target.closest("button[data-doc-action]");
-        if (!btn) return;
-        const action = btn.dataset.docAction;
-        const docId = btn.dataset.docId;
-        const doc = getDocumentsForTab("all").find((d) => d.id === docId);
-        if (!doc) return;
-
-        if (action === "view") {
-          openDocumentViewer(doc);
-        } else if (action === "download") {
-          if (doc.fileDataUrl) {
-            const link = document.createElement("a");
-            link.href = doc.fileDataUrl;
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
-            link.download = doc.fileName || `${doc.title || "document"}`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-          } else {
-            alert(`No downloadable file data found for "${doc.title}".`);
-          }
-        } else if (action === "update") {
-          pendingReplaceDocId = doc.id;
-          replaceFileInput.value = "";
-          replaceFileInput.click();
-        } else if (action === "delete") {
-          const res = await deleteDocumentById(docId);
-          if (res.ok) {
-            renderSelectedMemberProfileAndDocs();
-            renderOtherMemberDetail();
-            renderUploadFieldsOnly();
-            renderMyDocumentsTab();
-          }
-        }
-      }
-
-      replaceFileInput.addEventListener("change", async (e) => {
-        const file = e.target.files?.[0];
-        if (!file || !pendingReplaceDocId) return;
-
-        const targetDocId = pendingReplaceDocId;
-        pendingReplaceDocId = null;
-
-        try {
-          const cloudUrl = await uploadFileToCloud(file, "documents");
-          const res = await updateDocumentFile(targetDocId, {
-            fileName: file.name,
-            fileDataUrl: cloudUrl
-          });
-          if (res.ok) {
-            renderSelectedMemberProfileAndDocs();
-            renderOtherMemberDetail();
-            renderUploadFieldsOnly();
-            renderMyDocumentsTab();
-          }
-        } catch (err) {
-          alert(`Failed to update document: ${err.message}`);
-        }
-      });
-
-      myDocStageTabsEl.addEventListener("click", (e) => {
-        const btn = e.target.closest("button[data-my-stage]");
-        if (!btn) return;
-        activeMyDocStage = btn.dataset.myStage;
-        renderMyDocumentsTab();
-      });
-
-      unlockNameBtn.addEventListener("click", () => {
-        nameLocked = false;
-        syncProfileFieldLocks();
-        profileNameInput.focus();
-      });
-
-      unlockAvatarBtn.addEventListener("click", () => {
-        avatarLocked = false;
-        syncProfileFieldLocks();
-        avatarInput.click();
-      });
-
-      avatarInput.addEventListener("change", async (e) => {
-        if (isAdmin) return;
-        const file = e.target.files?.[0];
-        if (!file) return;
-
-        try {
-          profileStatus.textContent = "Uploading profile photo...";
-          const cloudUrl = await uploadFileToCloud(file, "avatars");
-          pendingAvatarUrl = cloudUrl;
-          avatarLocked = true;
-          syncAvatarPreview(pendingAvatarUrl);
-          await updateMemberProfile(currentUser.id, { avatarUrl: pendingAvatarUrl });
-          syncProfileFieldLocks();
-          renderTopBanner();
-          profileStatus.textContent = "Profile photo updated!";
-        } catch (err) {
-          profileStatus.textContent = `Photo upload failed: ${err.message}`;
-        }
-      });
-
-      eduSelect.addEventListener("change", async () => {
-        if (isAdmin) return;
-        await updateMemberProfile(currentUser.id, { educationLevel: eduSelect.value });
-        currentUser = getCurrentUser();
-        renderUploadFieldsOnly();
-        renderMyDocumentsTab();
-      });
-
-      hasCnicCheckbox.addEventListener("change", async () => {
-        if (isAdmin) return;
-        await updateMemberProfile(currentUser.id, { hasCnic: hasCnicCheckbox.checked });
-        currentUser = getCurrentUser();
-        renderUploadFieldsOnly();
-        renderMyDocumentsTab();
-      });
-
-      reqUploadFieldsEl.addEventListener("change", async (e) => {
-        const input = e.target.closest('input[type="file"][data-upload-title]');
-        if (!input || !input.files || input.files.length === 0) return;
-
-        const file = input.files[0];
-        const stageId = input.dataset.uploadStage;
-        const title = input.dataset.uploadTitle;
-
-        try {
-          const cloudUrl = await uploadFileToCloud(file, "documents");
-          const res = await uploadMemberDocument({
-            ownerMemberId: currentUser.id,
-            stageId,
-            title,
-            fileName: file.name,
-            fileDataUrl: cloudUrl
-          });
-          if (res.ok) {
-            renderUploadFieldsOnly();
-            renderMyDocumentsTab();
-          }
-        } catch (err) {
-          alert(`Document upload failed: ${err.message}`);
-        }
-      });
-
-      annForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const res = await addAnnouncement({
-          message: document.getElementById("ann-message").value
-        });
-        if (res.ok) {
-          annForm.reset();
-          renderAnnouncements();
-        }
-      });
-
-      galleryForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        galleryStatus.textContent = "";
-        const file = galleryPhotoInput.files?.[0];
-        if (!file) {
-          galleryStatus.textContent = "Please choose a photo first.";
-          return;
-        }
-
-        try {
-          galleryStatus.textContent = "Uploading photo...";
-          const fileUrl = await uploadFileToCloud(file, "gallery");
-          const res = await addGalleryPost({
-            title: galleryCaptionInput.value,
-            fileUrl
-          });
-
-          if (!res.ok) {
-            galleryStatus.textContent = res.error;
-            return;
-          }
-
-          galleryForm.reset();
-          galleryStatus.textContent = "Photo posted!";
-          renderGallery();
-        } catch (err) {
-          galleryStatus.textContent = `Upload failed: ${err.message}`;
-        }
-      });
-
-      galleryList.addEventListener("click", async (e) => {
-        const delBtn = e.target.closest("button[data-delete-post]");
-        if (!delBtn) return;
-        const res = await deleteGalleryPost(delBtn.dataset.deletePost);
-        if (res.ok) {
-          renderGallery();
-        }
-      });
-
-      membersListEl.addEventListener("click", async (e) => {
-        const profileBtn = e.target.closest("button[data-open-profile]");
-        if (profileBtn) {
-          selectedMemberId = profileBtn.dataset.openProfile;
-          renderSelectedMemberProfileAndDocs();
-          return;
-        }
-
-        const grantBtn = e.target.closest("button[data-grant-access]");
-        if (grantBtn) {
-          const res = await grantMemberAccess(grantBtn.dataset.grantAccess, true);
-          if (res.ok) renderMembersList();
-          return;
-        }
-
-        const otherEditBtn = e.target.closest("button[data-other-edit]");
-        if (otherEditBtn) {
-          const res = await setOtherProfileEditAccess(
-            otherEditBtn.dataset.otherEdit,
-            otherEditBtn.dataset.allow === "true"
-          );
-          if (res.ok) renderMembersList();
-          return;
-        }
-
-        const otherDocsBtn = e.target.closest("button[data-other-docs]");
-        if (otherDocsBtn) {
-          const res = await setOtherDocsEditAccess(
-            otherDocsBtn.dataset.otherDocs,
-            otherDocsBtn.dataset.allow === "true"
-          );
-          if (res.ok) renderMembersList();
-          return;
-        }
-
-        const removeBtn = e.target.closest("button[data-remove-member]");
-        if (removeBtn) {
-          const res = await removeMember(removeBtn.dataset.removeMember);
-          if (res.ok) {
-            if (selectedMemberId === removeBtn.dataset.removeMember) {
-              selectedMemberId = null;
-            }
-            renderMembersList();
-          }
-        }
-      });
-
-      otherMembersListEl.addEventListener("click", (e) => {
-        const inspectBtn = e.target.closest("button[data-inspect-member]");
-        if (!inspectBtn) return;
-        inspectedOtherMemberId = inspectBtn.dataset.inspectMember;
-        renderOtherMemberDetail();
-      });
-
-      memberDocsList.addEventListener("click", handleDocActionClick);
-      otherMemberDocsList.addEventListener("click", handleDocActionClick);
-      myDocsStageListEl.addEventListener("click", handleDocActionClick);
-
-      studyingCheckbox.addEventListener("change", toggleSemesterUI);
-      semesterInput.addEventListener("input", () => {
-        currentUser.currentSemester = Number(semesterInput.value) || null;
-        toggleSemesterUI();
-      });
-
-      profileForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const res = await updateMemberProfile(currentUser.id, {
-          name: profileNameInput.value,
-          avatarUrl: pendingAvatarUrl,
-          educationLevel: eduSelect.value,
-          hasCnic: hasCnicCheckbox.checked,
-          isCurrentlyStudying: studyingCheckbox.checked,
-          currentSemester: studyingCheckbox.checked ? Number(semesterInput.value) || null : null
-        });
-        profileStatus.textContent = res.ok ? "Profile saved & locked!" : res.error;
-        if (res.ok) {
-          nameLocked = true;
-          avatarLocked = Boolean(pendingAvatarUrl);
-          renderTopBanner();
-          renderSelfProfile();
-        }
-      });
-
-      const initialTab = isAdmin ? "members-section" : "profile-section";
-      renderTopBanner();
-      const logoutBtn = buildNav();
-      ensureThemeSelectBeforeLogout(currentUser, logoutBtn);
-      showTab(initialTab);
-      renderAnnouncements();
-      renderMembersList();
-      renderOtherMembersList();
-      renderGallery();
-      renderSelfProfile();
     }
+
+    function renderSelectedMemberProfileAndDocs() {
+      if (!selectedAdminMemberId) {
+        memberProfilePanel.hidden = true;
+        return;
+      }
+      const state = getState();
+      const member = state.members.find((m) => m.id === selectedAdminMemberId);
+      if (!member) {
+        memberProfilePanel.hidden = true;
+        return;
+      }
+
+      memberProfilePanel.hidden = false;
+      memberProfileHeading.textContent = `${member.name || "Member"} — Profile`;
+
+      const plan = getMemberEducationPlan(member.id);
+      const completedText = plan?.completedSemesters?.length
+        ? plan.completedSemesters.map((s) => s.label).join(", ")
+        : "None";
+
+      memberProfileDetails.innerHTML = `
+        <div class="profile-summary-card">
+          ${member.avatarUrl ? `<img src="${member.avatarUrl}" alt="${member.name}" class="profile-thumb" />` : ""}
+          <div>
+            <p><strong>Name:</strong> ${member.name || "—"}</p>
+            <p><strong>Username:</strong> ${member.username || "—"}</p>
+            <p><strong>Relation:</strong> ${member.profile?.relation || "—"}</p>
+            <p><strong>Education:</strong> ${getEducationLabel(member.educationLevel)}</p>
+            <p><strong>CNIC Applicable:</strong> ${member.hasCnic ? "Yes" : "No"}</p>
+            <p><strong>Currently Studying:</strong> ${member.isCurrentlyStudying ? `Yes (Semester ${member.currentSemester || "—"})` : "No"}</p>
+            <p><strong>Completed Semesters:</strong> ${completedText}</p>
+          </div>
+        </div>
+      `;
+
+      const docs = getDocumentsForTab("all", member.id);
+      if (!docs.length) {
+        memberDocumentsList.innerHTML = "<p>No documents uploaded by this member yet.</p>";
+        return;
+      }
+
+      memberDocumentsList.innerHTML = docs
+        .map(
+          (doc) => `
+          <div class="doc-row">
+            <div>
+              <strong>${doc.title}</strong>
+              <div class="doc-meta">${getStageLabel(doc.stageId)} — ${doc.fileName || "file"}</div>
+            </div>
+            <div class="doc-actions">${renderDocActionButtons(doc, "full")}</div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    membersListEl.addEventListener("click", async (e) => {
+      const grantBtn = e.target.closest("button[data-grant-id]");
+      if (grantBtn) {
+        const res = await grantMemberAccess(grantBtn.dataset.grantId, grantBtn.dataset.nextAccess === "true");
+        if (res.ok) renderAdminMembersTab();
+        return;
+      }
+
+      const otherProfBtn = e.target.closest("button[data-other-prof-id]");
+      if (otherProfBtn) {
+        const res = await setOtherProfileEditAccess(
+          otherProfBtn.dataset.otherProfId,
+          otherProfBtn.dataset.allowOtherProf === "true"
+        );
+        if (res.ok) renderAdminMembersTab();
+        return;
+      }
+
+      const profileBtn = e.target.closest("button[data-open-profile-id]");
+      if (profileBtn) {
+        selectedAdminMemberId = profileBtn.dataset.openProfileId;
+        renderSelectedMemberProfileAndDocs();
+        return;
+      }
+
+      const removeBtn = e.target.closest("button[data-remove-member-id]");
+      if (removeBtn) {
+        const targetId = removeBtn.dataset.removeMemberId;
+        const res = await removeMember(targetId);
+        if (res.ok) {
+          if (selectedAdminMemberId === targetId) selectedAdminMemberId = null;
+          renderAdminMembersTab();
+        }
+      }
+    });
+
+    memberDocumentsList.addEventListener("click", handleDocActionClick);
+
+    function renderOtherMembersTab() {
+      const state = getState();
+      const others = state.members.filter((m) => m.id !== currentUser.id && m.role !== "admin");
+
+      if (!others.length) {
+        otherMembersListEl.innerHTML = "<p>No other family members available.</p>";
+        otherMemberDetailPanel.hidden = true;
+        return;
+      }
+
+      otherMembersListEl.innerHTML = others
+        .map(
+          (m) => `
+          <div class="member-row">
+            <div>
+              <strong>${m.name || "Family Member"}</strong>
+              <div class="member-meta">Relation: <strong>${m.profile?.relation || "—"}</strong> | Education: <strong>${getEducationLabel(m.educationLevel)}</strong></div>
+            </div>
+            <button type="button" data-other-member-id="${m.id}">View Profile</button>
+          </div>
+        `
+        )
+        .join("");
+
+      if (selectedOtherMemberId && others.some((m) => m.id === selectedOtherMemberId)) {
+        renderOtherMemberDetail();
+      } else {
+        selectedOtherMemberId = null;
+        otherMemberDetailPanel.hidden = true;
+      }
+    }
+
+    function renderOtherMemberDetail() {
+      if (!selectedOtherMemberId) {
+        otherMemberDetailPanel.hidden = true;
+        return;
+      }
+      const state = getState();
+      const member = state.members.find((m) => m.id === selectedOtherMemberId);
+      if (!member) {
+        otherMemberDetailPanel.hidden = true;
+        return;
+      }
+
+      otherMemberDetailPanel.hidden = false;
+      otherMemberHeading.textContent = `${member.name || "Member"} — Profile`;
+
+      const canEditThisMember = Boolean(currentUser.canEditOtherProfiles);
+      otherMemberInfo.innerHTML = `
+        <div class="profile-summary-card">
+          ${member.avatarUrl ? `<img src="${member.avatarUrl}" alt="${member.name}" class="profile-thumb" />` : ""}
+          <div>
+            <p><strong>Name:</strong> ${member.name || "—"}</p>
+            <p><strong>Relation:</strong> ${member.profile?.relation || "—"}</p>
+            <p><strong>Education:</strong> ${getEducationLabel(member.educationLevel)}</p>
+            <p><strong>Currently Studying:</strong> ${member.isCurrentlyStudying ? `Yes (Semester ${member.currentSemester || "—"})` : "No"}</p>
+          </div>
+        </div>
+        ${
+          canEditThisMember
+            ? `
+            <form id="other-member-edit-form" class="inline-edit-form">
+              <label for="other-edit-edu">Education Level</label>
+              <select id="other-edit-edu">
+                ${EDUCATION_LEVELS.map((l) => `<option value="${l.id}" ${member.educationLevel === l.id ? "selected" : ""}>${l.label}</option>`).join("")}
+              </select>
+              <label>
+                <input type="checkbox" id="other-edit-studying" ${member.isCurrentlyStudying ? "checked" : ""} />
+                Currently Studying
+              </label>
+              <label for="other-edit-sem">Current Semester</label>
+              <input type="number" id="other-edit-sem" min="1" value="${member.currentSemester || ""}" />
+              <button type="submit">Save Member Changes</button>
+            </form>
+          `
+            : `<p class="muted-note">Read-only view (Admin has not granted cross-profile edit access).</p>`
+        }
+      `;
+
+      const editForm = document.getElementById("other-member-edit-form");
+      if (editForm) {
+        editForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const studying = document.getElementById("other-edit-studying").checked;
+          const semVal = studying ? Number(document.getElementById("other-edit-sem").value) || null : null;
+          const res = await updateMemberProfile(member.id, {
+            educationLevel: document.getElementById("other-edit-edu").value,
+            isCurrentlyStudying: studying,
+            currentSemester: semVal
+          });
+          if (res.ok) {
+            renderOtherMembersTab();
+          }
+        });
+      }
+
+      const visibleDocs = getDocumentsForTab("all", member.id).filter((d) =>
+        canViewDocument(currentUser, d)
+      );
+
+      if (!visibleDocs.length) {
+        otherMemberDocsList.innerHTML = "<p>No documents available for this member.</p>";
+        return;
+      }
+
+      otherMemberDocsList.innerHTML = visibleDocs
+        .map(
+          (doc) => `
+          <div class="doc-row">
+            <div>
+              <strong>${doc.title}</strong>
+              <div class="doc-meta">${getStageLabel(doc.stageId)} — ${doc.fileName || "file"}</div>
+            </div>
+            <div class="doc-actions">${renderDocActionButtons(doc, "full")}</div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    otherMembersListEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-other-member-id]");
+      if (!btn) return;
+      selectedOtherMemberId = btn.dataset.otherMemberId;
+      renderOtherMemberDetail();
+    });
+
+    otherMemberDocsList.addEventListener("click", handleDocActionClick);
+
+    function toggleSemesterUI() {
+      const active = studyingCheckbox.checked;
+      semesterFields.hidden = !active;
+      const plan = getMemberEducationPlan(currentUser.id);
+      const sems = plan ? plan.completedSemesters : [];
+      completedSemList.innerHTML = sems.length
+        ? `<p>Completed semesters requiring Result, Start Date &amp; End Date: ${sems.map((s) => s.label).join(", ")}</p>`
+        : "";
+    }
+
+    function renderUploadFieldsOnly() {
+      const plan = getMemberEducationPlan(currentUser.id);
+      const reqDocs = [...(plan?.requiredDocuments || [])];
+      if (hasCnicCheckbox.checked) {
+        reqDocs.push({
+          id: "cnic_card",
+          stageId: "general",
+          stageLabel: "Identity",
+          title: "CNIC / Smart Card"
+        });
+      }
+
+      if (!reqDocs.length) {
+        requiredUploadFields.innerHTML = "<p>No required documents listed for your current selection.</p>";
+        return;
+      }
+
+      const existingDocs = getDocumentsForTab("all", currentUser.id);
+
+      requiredUploadFields.innerHTML = reqDocs
+        .map((item, idx) => {
+          const matched = existingDocs.find(
+            (d) => d.stageId === item.stageId && d.title === item.title
+          );
+          return `
+            <div class="upload-field-row">
+              <div>
+                <strong>${item.title}</strong>
+                <div class="doc-meta">${item.stageLabel}${matched ? ` — Uploaded (${matched.fileName})` : " — Not uploaded yet"}</div>
+              </div>
+              <input
+                type="file"
+                data-req-index="${idx}"
+                data-stage-id="${item.stageId}"
+                data-doc-title="${item.title}"
+              />
+            </div>
+          `;
+        })
+        .join("");
+
+      requiredUploadFields.querySelectorAll('input[type="file"]').forEach((inputEl) => {
+        inputEl.addEventListener("change", async () => {
+          const file = inputEl.files?.[0];
+          if (!file) return;
+          try {
+            const cloudUrl = await uploadFileToCloud(file, `documents/${currentUser.id}`);
+            const res = await uploadMemberDocument({
+              ownerMemberId: currentUser.id,
+              stageId: inputEl.dataset.stageId,
+              title: inputEl.dataset.docTitle,
+              fileName: file.name,
+              fileDataUrl: cloudUrl
+            });
+            if (res.ok) {
+              renderUploadFieldsOnly();
+              renderMyDocumentsTab();
+            }
+          } catch (err) {
+            alert(err.message || "Failed to upload document.");
+          }
+        });
+      });
+    }
+
+    function renderSelfProfileTab() {
+      currentUser = getCurrentUser();
+      draftAvatarDataUrl = currentUser.avatarUrl || "";
+      nameUnlockedForEdit = !(currentUser.name || "").trim();
+      avatarUnlockedForEdit = !draftAvatarDataUrl;
+
+      profileNameInput.value = currentUser.name || "";
+      setAvatarDisplay(profileAvatarPreview, profileAvatarPlaceholder, draftAvatarDataUrl, "No Photo");
+      syncNameAndAvatarLocks();
+
+      eduSelect.value = currentUser.educationLevel || "primary";
+      hasCnicCheckbox.checked = Boolean(currentUser.hasCnic);
+      studyingCheckbox.checked = Boolean(currentUser.isCurrentlyStudying);
+      semesterInput.value = currentUser.currentSemester || "";
+      toggleSemesterUI();
+      renderUploadFieldsOnly();
+    }
+
+    unlockNameBtn.addEventListener("click", () => {
+      nameUnlockedForEdit = true;
+      syncNameAndAvatarLocks();
+      profileNameInput.focus();
+    });
+
+    unlockAvatarBtn.addEventListener("click", () => {
+      avatarUnlockedForEdit = true;
+      syncNameAndAvatarLocks();
+      profileAvatarInput.click();
+    });
+
+    profileAvatarInput.addEventListener("change", async () => {
+      const file = profileAvatarInput.files?.[0];
+      if (!file) return;
+      try {
+        const cloudUrl = await uploadFileToCloud(file, `avatars/${currentUser.id}`);
+        draftAvatarDataUrl = cloudUrl;
+        setAvatarDisplay(profileAvatarPreview, profileAvatarPlaceholder, draftAvatarDataUrl, "No Photo");
+      } catch (err) {
+        profileStatus.textContent = err.message || "Failed to upload photo.";
+      }
+    });
+
+    hasCnicCheckbox.addEventListener("change", renderUploadFieldsOnly);
+    studyingCheckbox.addEventListener("change", () => {
+      toggleSemesterUI();
+      renderUploadFieldsOnly();
+    });
+    semesterInput.addEventListener("input", () => {
+      currentUser.currentSemester = Number(semesterInput.value) || null;
+      toggleSemesterUI();
+    });
+
+    profileForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const studying = studyingCheckbox.checked;
+      const res = await updateMemberProfile(currentUser.id, {
+        name: profileNameInput.value.trim(),
+        avatarUrl: draftAvatarDataUrl,
+        educationLevel: eduSelect.value,
+        hasCnic: hasCnicCheckbox.checked,
+        isCurrentlyStudying: studying,
+        currentSemester: studying ? Number(semesterInput.value) || null : null
+      });
+
+      profileStatus.textContent = res.ok ? "Profile saved!" : res.error;
+      if (res.ok) {
+        currentUser = getCurrentUser();
+        nameUnlockedForEdit = false;
+        avatarUnlockedForEdit = false;
+        renderTopbarUser();
+        renderSelfProfileTab();
+        renderMyDocumentsTab();
+      }
+    });
+
+    function renderMyDocumentsTab() {
+      const stages = [{ id: "all", label: "All" }, ...DOCUMENT_STAGES];
+      myDocsStageTabsEl.innerHTML = stages
+        .map(
+          (st) =>
+            `<button type="button" data-my-stage="${st.id}" class="${activeMyDocStage === st.id ? "active" : ""}">${st.label}</button>`
+        )
+        .join("");
+
+      myDocsStageTabsEl.querySelectorAll("button[data-my-stage]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeMyDocStage = btn.dataset.myStage;
+          renderMyDocumentsTab();
+        });
+      });
+
+      const docs = getDocumentsForTab(activeMyDocStage, currentUser.id);
+      if (!docs.length) {
+        myDocsStageListEl.innerHTML = "<p>No documents in this stage yet.</p>";
+        return;
+      }
+
+      myDocsStageListEl.innerHTML = docs
+        .map(
+          (doc) => `
+          <div class="doc-row">
+            <div>
+              <strong>${doc.title}</strong>
+              <div class="doc-meta">${getStageLabel(doc.stageId)} — ${doc.fileName || "file"}</div>
+            </div>
+            <div class="doc-actions">${renderDocActionButtons(doc, "uploaded_only")}</div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    myDocsStageListEl.addEventListener("click", handleDocActionClick);
+
+    function renderGallery() {
+      const view = getGalleryView();
+      galleryForm.hidden = !view.canManage;
+
+      if (!view.allowed) {
+        galleryList.innerHTML = "<p>Gallery is restricted.</p>";
+        return;
+      }
+
+      if (!Array.isArray(view.items) || view.items.length === 0) {
+        galleryList.innerHTML = "<p>No gallery posts yet.</p>";
+        return;
+      }
+
+      galleryList.innerHTML = view.items
+        .map((post) => {
+          const author = post.authorName || "Atif";
+          const initial = author.trim().charAt(0).toUpperCase() || "A";
+          const postDate = post.date || "";
+          const deleteBtn = view.canManage
+            ? `<button type="button" class="danger-btn" data-delete-post="${post.id}">Delete</button>`
+            : "";
+
+          return `
+            <article class="fb-post-card">
+              <div class="fb-post-header">
+                <div class="fb-post-author-wrap">
+                  <span class="fb-post-avatar">${initial}</span>
+                  <div>
+                    <strong class="fb-post-author">${author}</strong>
+                    <div class="fb-post-date">${postDate}</div>
+                  </div>
+                </div>
+                ${deleteBtn}
+              </div>
+              <p class="fb-post-caption">${post.title || ""}</p>
+              <img class="fb-post-image" src="${post.fileUrl}" alt="${post.title || "Family photo"}" />
+            </article>
+          `;
+        })
+        .join("");
+    }
+
+    galleryForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      galleryStatus.textContent = "";
+      const file = galleryPhotoInput.files?.[0];
+      if (!file) {
+        galleryStatus.textContent = "Please choose a photo first.";
+        return;
+      }
+
+      try {
+        const cloudUrl = await uploadFileToCloud(file, "gallery");
+        const res = await addGalleryPost({
+          title: galleryCaptionInput.value,
+          fileUrl: cloudUrl
+        });
+
+        if (!res.ok) {
+          galleryStatus.textContent = res.error;
+          return;
+        }
+
+        galleryForm.reset();
+        galleryStatus.textContent = "Photo posted!";
+        renderGallery();
+      } catch (err) {
+        galleryStatus.textContent = err.message || "Failed to post photo.";
+      }
+    });
+
+    galleryList.addEventListener("click", async (e) => {
+      const delBtn = e.target.closest("button[data-delete-post]");
+      if (!delBtn) return;
+      const res = await deleteGalleryPost(delBtn.dataset.deletePost);
+      if (res.ok) {
+        renderGallery();
+      }
+    });
+
+    function renderTopbarUser() {
+      currentUser = getCurrentUser();
+      bannerEl.textContent = `${currentUser.name || "Member"} (${currentUser.role})`;
+      setAvatarDisplay(topbarAvatarEl, null, currentUser.avatarUrl || "", "");
+    }
+
+    buildNav();
+    renderTopbarUser();
+    activateSection("announcements-section");
   </script>
 </body>
 </html>
