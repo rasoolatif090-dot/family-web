@@ -466,34 +466,49 @@
           return;
         }
 
-        const downloadName = doc.fileName || doc.title || "document";
+        const rawName = doc.fileName || doc.title || "document";
+        const safeDownloadName = rawName.replace(/[^a-zA-Z0-9._-]/g, "_");
 
         if (doc.fileDataUrl.startsWith("data:") || doc.fileDataUrl.startsWith("blob:")) {
           const link = document.createElement("a");
           link.href = doc.fileDataUrl;
-          link.download = downloadName;
+          link.download = safeDownloadName;
           document.body.appendChild(link);
           link.click();
           link.remove();
           return;
         }
 
+        let downloadUrl = doc.fileDataUrl;
+        if (doc.fileDataUrl.includes("/storage/v1/object/public/")) {
+          const sep = doc.fileDataUrl.includes("?") ? "&" : "?";
+          downloadUrl = `${doc.fileDataUrl}${sep}download=${encodeURIComponent(safeDownloadName)}`;
+        }
+
         try {
-          const resp = await fetch(doc.fileDataUrl);
-          if (!resp.ok) throw new Error("Failed to fetch file");
-          const blob = await resp.blob();
-          const blobUrl = URL.createObjectURL(blob);
+          const resp = await fetch(downloadUrl);
+          if (!resp.ok) throw new Error("Fetch failed");
+          const rawBlob = await resp.blob();
+          const forceDownloadBlob = new Blob([rawBlob], { type: "application/octet-stream" });
+          const blobUrl = URL.createObjectURL(forceDownloadBlob);
 
           const link = document.createElement("a");
           link.href = blobUrl;
-          link.download = downloadName;
+          link.download = safeDownloadName;
           document.body.appendChild(link);
           link.click();
           link.remove();
 
-          setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 3000);
         } catch {
-          window.open(doc.fileDataUrl, "_blank", "noopener,noreferrer");
+          const link = document.createElement("a");
+          link.href = downloadUrl;
+          link.download = safeDownloadName;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
         }
       } else if (action === "update") {
         pendingReplaceDocId = doc.id;
