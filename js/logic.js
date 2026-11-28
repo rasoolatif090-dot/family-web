@@ -202,11 +202,17 @@ export function getRequiredDocumentsForMember(educationLevelId, options = {}) {
   const selectedLevel = EDUCATION_LEVELS.find((lvl) => lvl.id === educationLevelId);
   if (!selectedLevel) return [];
 
-  const baseDocs = (REQUIRED_DOCS_BY_STAGE[selectedLevel.id] || []).map((docTitle) => ({
-    stageId: selectedLevel.id,
-    stageLabel: selectedLevel.label,
-    title: docTitle
-  }));
+  const eligibleStages = EDUCATION_LEVELS
+    .filter((lvl) => lvl.rank <= selectedLevel.rank)
+    .sort((a, b) => a.rank - b.rank);
+
+  const baseDocs = eligibleStages.flatMap((stage) =>
+    (REQUIRED_DOCS_BY_STAGE[stage.id] || []).map((docTitle) => ({
+      stageId: stage.id,
+      stageLabel: stage.label,
+      title: docTitle
+    }))
+  );
 
   const isDegreeStage = selectedLevel.id === "bachelors" || selectedLevel.id === "masters";
   const isStudying = Boolean(options.isCurrentlyStudying);
