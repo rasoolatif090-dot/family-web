@@ -177,13 +177,6 @@
       canViewDocument
     } from "./js/logic.js";
 
-    await initApp();
-    let currentUser = getCurrentUser();
-
-    if (!currentUser) {
-      window.location.href = "./index.html";
-    }
-
     const bannerEl = document.getElementById("current-user-banner");
     const topbarAvatarEl = document.getElementById("topbar-avatar");
     const navEl = document.getElementById("main-nav");
@@ -244,6 +237,31 @@
     const docViewerNewTab = document.getElementById("doc-viewer-newtab");
     const docViewerClose = document.getElementById("doc-viewer-close");
 
+    EDUCATION_LEVELS.forEach((lvl) => {
+      const opt = document.createElement("option");
+      opt.value = lvl.id;
+      opt.textContent = lvl.label;
+      eduSelect.appendChild(opt);
+    });
+
+    const initWithTimeout = Promise.race([
+      initApp(),
+      new Promise((resolve) => setTimeout(resolve, 4000))
+    ]);
+
+    try {
+      await initWithTimeout;
+    } catch (err) {
+      console.warn("Dashboard init fallback:", err);
+    }
+
+    let currentUser = getCurrentUser();
+
+    if (!currentUser) {
+      window.location.href = "./index.html";
+      throw new Error("No active user session");
+    }
+
     let selectedAdminMemberId = null;
     let selectedOtherMemberId = null;
     let activeMyDocStage = "all";
@@ -251,13 +269,6 @@
     let draftAvatarDataUrl = currentUser?.avatarUrl || "";
     let nameUnlockedForEdit = !currentUser?.name;
     let avatarUnlockedForEdit = !currentUser?.avatarUrl;
-
-    EDUCATION_LEVELS.forEach((lvl) => {
-      const opt = document.createElement("option");
-      opt.value = lvl.id;
-      opt.textContent = lvl.label;
-      eduSelect.appendChild(opt);
-    });
 
     function getEducationLabel(levelId) {
       return EDUCATION_LEVELS.find((l) => l.id === levelId)?.label || levelId || "Primary";
