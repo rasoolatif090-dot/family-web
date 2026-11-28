@@ -16,7 +16,7 @@
   </header>
 
   <main id="dashboard-main">
-    <p id="dashboard-debug-msg" role="alert"></p>
+    <p id="dashboard-status" role="status"></p>
 
     <!-- Announcements Tab -->
     <section id="announcements-section" hidden>
@@ -150,19 +150,6 @@
     </div>
   </main>
 
-  <script>
-    window.addEventListener("error", function (ev) {
-      var banner = document.getElementById("current-user-banner");
-      var dbg = document.getElementById("dashboard-debug-msg");
-      if (banner && banner.textContent === "Loading...") {
-        banner.textContent = "Dashboard Error";
-      }
-      if (dbg) {
-        dbg.textContent = "Error: " + (ev.message || "Script failed to load");
-      }
-    });
-  </script>
-
   <script type="module">
     import * as appMod from "./js/app.js";
     import * as logicMod from "./js/logic.js";
@@ -194,9 +181,9 @@
         : () => true;
 
     const bannerEl = document.getElementById("current-user-banner");
+    const statusEl = document.getElementById("dashboard-status");
     const topbarAvatarEl = document.getElementById("topbar-avatar");
     const navEl = document.getElementById("main-nav");
-    const debugMsgEl = document.getElementById("dashboard-debug-msg");
 
     const announcementForm = document.getElementById("announcement-form");
     const announcementTitleInput = document.getElementById("announcement-title");
@@ -278,25 +265,14 @@
           new Promise((resolve) => setTimeout(resolve, 4000))
         ]);
       } catch (err) {
-        console.warn("initApp warning:", err);
+        console.warn("initApp fallback:", err);
       }
     }
 
     let currentUser = typeof appMod.getCurrentUser === "function" ? appMod.getCurrentUser() : null;
 
     if (!currentUser) {
-      const stateFallback = typeof appMod.getState === "function" ? appMod.getState() : null;
-      if (stateFallback?.members?.length) {
-        currentUser = stateFallback.members[0];
-      }
-    }
-
-    if (!currentUser) {
-      bannerEl.textContent = "Session Missing";
-      debugMsgEl.textContent = "Login session nahi mila. Index page par ja rahe hain...";
-      setTimeout(() => {
-        window.location.href = "./index.html";
-      }, 600);
+      window.location.replace("./index.html");
     } else {
       let selectedAdminMemberId = null;
       let selectedOtherMemberId = null;
@@ -374,7 +350,7 @@
         logoutBtn.textContent = "Logout";
         logoutBtn.addEventListener("click", () => {
           if (typeof appMod.logoutMember === "function") appMod.logoutMember();
-          window.location.href = "./index.html";
+          window.location.assign("./index.html");
         });
         navEl.appendChild(logoutBtn);
       }
@@ -505,54 +481,17 @@
           openDocumentViewer(doc);
         } else if (action === "download") {
           if (!doc.fileDataUrl) {
-            alert(`No downloadable file data found for "${doc.title}".`);
+            alert(`No file available for "${doc.title}".`);
             return;
           }
-
-          const rawName = doc.fileName || doc.title || "document";
-          const safeDownloadName = rawName.replace(/[^a-zA-Z0-9._-]/g, "_");
-
-          if (doc.fileDataUrl.startsWith("data:") || doc.fileDataUrl.startsWith("blob:")) {
-            const link = document.createElement("a");
-            link.href = doc.fileDataUrl;
-            link.download = safeDownloadName;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            return;
-          }
-
-          let downloadUrl = doc.fileDataUrl;
-          if (doc.fileDataUrl.includes("/storage/v1/object/public/")) {
-            const sep = doc.fileDataUrl.includes("?") ? "&" : "?";
-            downloadUrl = `${doc.fileDataUrl}${sep}download=${encodeURIComponent(safeDownloadName)}`;
-          }
-
-          try {
-            const resp = await fetch(downloadUrl);
-            if (!resp.ok) throw new Error("Fetch failed");
-            const rawBlob = await resp.blob();
-            const forceDownloadBlob = new Blob([rawBlob], { type: "application/octet-stream" });
-            const blobUrl = URL.createObjectURL(forceDownloadBlob);
-
-            const link = document.createElement("a");
-            link.href = blobUrl;
-            link.download = safeDownloadName;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-
-            setTimeout(() => URL.revokeObjectURL(blobUrl), 3000);
-          } catch {
-            const link = document.createElement("a");
-            link.href = downloadUrl;
-            link.download = safeDownloadName;
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-          }
+          const a = document.createElement("a");
+          a.href = doc.fileDataUrl;
+          a.download = doc.fileName || doc.title || "document";
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
         } else if (action === "update") {
           pendingReplaceDocId = doc.id;
           replaceFileInput.value = "";
