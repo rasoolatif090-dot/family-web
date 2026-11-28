@@ -150,13 +150,48 @@
     </div>
   </main>
 
+  <script>
+    window.addEventListener("error", function (ev) {
+      var banner = document.getElementById("current-user-banner");
+      var dbg = document.getElementById("dashboard-debug-msg");
+      if (banner && banner.textContent === "Loading...") {
+        banner.textContent = "Dashboard Error";
+      }
+      if (dbg) {
+        dbg.textContent = "Error: " + (ev.message || "Script failed to load");
+      }
+    });
+  </script>
+
   <script type="module">
     import * as appMod from "./js/app.js";
-    import {
-      EDUCATION_LEVELS,
-      DOCUMENT_STAGES,
-      canViewDocument
-    } from "./js/logic.js";
+    import * as logicMod from "./js/logic.js";
+
+    const EDUCATION_LEVELS = Array.isArray(logicMod.EDUCATION_LEVELS)
+      ? logicMod.EDUCATION_LEVELS
+      : [
+          { id: "primary", label: "Primary" },
+          { id: "middle", label: "Middle" },
+          { id: "matric", label: "Matric" },
+          { id: "intermediate", label: "Intermediate" },
+          { id: "bachelors", label: "Bachelors" },
+          { id: "masters", label: "Masters" }
+        ];
+
+    const DOCUMENT_STAGES = Array.isArray(logicMod.DOCUMENT_STAGES)
+      ? logicMod.DOCUMENT_STAGES
+      : [
+          { id: "general", label: "General" },
+          { id: "primary", label: "Primary" },
+          { id: "matric", label: "Matric" },
+          { id: "intermediate", label: "Intermediate" },
+          { id: "university", label: "University" }
+        ];
+
+    const canViewDocFn =
+      typeof logicMod.canViewDocument === "function"
+        ? logicMod.canViewDocument
+        : () => true;
 
     const bannerEl = document.getElementById("current-user-banner");
     const topbarAvatarEl = document.getElementById("topbar-avatar");
@@ -257,8 +292,8 @@
     }
 
     if (!currentUser) {
-      bannerEl.textContent = "Not Logged In";
-      debugMsgEl.textContent = "Session nahi mila. Login page par ja rahe hain...";
+      bannerEl.textContent = "Session Missing";
+      debugMsgEl.textContent = "Login session nahi mila. Index page par ja rahe hain...";
       setTimeout(() => {
         window.location.href = "./index.html";
       }, 600);
@@ -557,7 +592,7 @@
       function renderAdminMembersTab() {
         if (currentUser.role !== "admin") return;
         const state = appMod.getState();
-        const nonAdminMembers = state.members.filter((m) => m.role !== "admin");
+        const nonAdminMembers = (state?.members || []).filter((m) => m.role !== "admin");
 
         if (!nonAdminMembers.length) {
           membersListEl.innerHTML = "<p>No family members registered yet.</p>";
@@ -608,7 +643,7 @@
           return;
         }
         const state = appMod.getState();
-        const member = state.members.find((m) => m.id === selectedAdminMemberId);
+        const member = (state?.members || []).find((m) => m.id === selectedAdminMemberId);
         if (!member) {
           memberProfilePanel.hidden = true;
           return;
@@ -617,7 +652,10 @@
         memberProfilePanel.hidden = false;
         memberProfileHeading.textContent = `${member.name || "Member"} — Profile`;
 
-        const plan = appMod.getMemberEducationPlan(member.id);
+        const plan =
+          typeof appMod.getMemberEducationPlan === "function"
+            ? appMod.getMemberEducationPlan(member.id)
+            : null;
         const completedText = plan?.completedSemesters?.length
           ? plan.completedSemesters.map((s) => s.label).join(", ")
           : "None";
@@ -701,7 +739,9 @@
 
       function renderOtherMembersTab() {
         const state = appMod.getState();
-        const others = state.members.filter((m) => m.id !== currentUser.id && m.role !== "admin");
+        const others = (state?.members || []).filter(
+          (m) => m.id !== currentUser.id && m.role !== "admin"
+        );
 
         if (!others.length) {
           otherMembersListEl.innerHTML = "<p>No other family members available.</p>";
@@ -737,7 +777,7 @@
           return;
         }
         const state = appMod.getState();
-        const member = state.members.find((m) => m.id === selectedOtherMemberId);
+        const member = (state?.members || []).find((m) => m.id === selectedOtherMemberId);
         if (!member) {
           otherMemberDetailPanel.hidden = true;
           return;
@@ -795,9 +835,9 @@
           });
         }
 
-        const visibleDocs = appMod.getDocumentsForTab("all", member.id).filter((d) =>
-          canViewDocument(currentUser, d)
-        );
+        const visibleDocs = appMod
+          .getDocumentsForTab("all", member.id)
+          .filter((d) => canViewDocFn(currentUser, d));
 
         if (!visibleDocs.length) {
           otherMemberDocsList.innerHTML = "<p>No documents available for this member.</p>";
@@ -831,7 +871,10 @@
       function toggleSemesterUI() {
         const active = studyingCheckbox.checked;
         semesterFields.hidden = !active;
-        const plan = appMod.getMemberEducationPlan(currentUser.id);
+        const plan =
+          typeof appMod.getMemberEducationPlan === "function"
+            ? appMod.getMemberEducationPlan(currentUser.id)
+            : null;
         const sems = plan ? plan.completedSemesters : [];
         completedSemList.innerHTML = sems.length
           ? `<p>Completed semesters requiring Result, Start Date &amp; End Date: ${sems.map((s) => s.label).join(", ")}</p>`
@@ -839,7 +882,10 @@
       }
 
       function renderUploadFieldsOnly() {
-        const plan = appMod.getMemberEducationPlan(currentUser.id);
+        const plan =
+          typeof appMod.getMemberEducationPlan === "function"
+            ? appMod.getMemberEducationPlan(currentUser.id)
+            : null;
         const reqDocs = [...(plan?.requiredDocuments || [])];
         if (hasCnicCheckbox.checked) {
           reqDocs.push({
