@@ -310,6 +310,7 @@
       let avatarUnlockedForEdit = !currentUser?.avatarUrl;
 
       function getEducationLabel(levelId) {
+        if (levelId === "civil_records") return "Identity, Domicile, FRC & PRC";
         return EDUCATION_LEVELS.find((l) => l.id === levelId)?.label || levelId || "Class 5";
       }
 
@@ -1156,6 +1157,8 @@
         EDUCATION_LEVELS.filter((l) => l.rank <= selectedLevel.rank)
           .sort((a, b) => a.rank - b.rank)
           .forEach((lvl) => addStage(lvl.id, lvl.label));
+
+        addStage("civil_records", "Identity, Domicile, FRC & PRC");
 
         const allMyDocs = appMod.getDocumentsForTab("all", currentUser.id) || [];
         allMyDocs.forEach((doc) => {
