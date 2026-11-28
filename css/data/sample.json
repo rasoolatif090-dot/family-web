@@ -1,0 +1,28 @@
+{
+  "members": [
+    {
+      "id": "u1",
+      "name": "Atif",
+      "username": "rasoolatif090@gmail.com",
+      "password": "45206@Atif",
+      "role": "admin",
+      "hasAccess": true,
+      "canEditOwnDocs": true,
+      "canEditOtherProfiles": false,
+      "canEditOtherDocs": false,
+      "avatarUrl": "",
+      "educationLevel": "masters",
+      "hasCnic": true,
+      "isCurrentlyStudying": false,
+      "currentSemester": null,
+      "profile": {
+        "relation": "Admin",
+        "phone": "",
+        "bio": ""
+      }
+    }
+  ],
+  "documents": [],
+  "gallery": [],
+  "announcements": []
+}
