@@ -154,7 +154,14 @@ export async function registerFamilyMember(payload) {
 
   state.members.push(newMember);
   appState = saveState(state);
-  await syncStateToCloud(state);
+
+  const syncRes = await syncStateToCloud(state);
+  if (!syncRes?.ok) {
+    return {
+      ok: false,
+      error: `Cloud sync failed: ${syncRes?.error || "Could not save to Supabase."}`
+    };
+  }
 
   return {
     ok: true,
