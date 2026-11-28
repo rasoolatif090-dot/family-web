@@ -63,7 +63,9 @@ function mapMemberFromDb(row) {
     isCurrentlyStudying: Boolean(row.is_currently_studying),
     currentSemester: row.current_semester ?? null,
     profile: {
-      relation: row.profile?.relation || ""
+      relation: row.profile?.relation || "",
+      phone: row.profile?.phone || "",
+      bio: row.profile?.bio || ""
     }
   };
 }
@@ -85,7 +87,9 @@ function mapMemberToDb(m) {
     is_currently_studying: Boolean(m.isCurrentlyStudying),
     current_semester: m.currentSemester ?? null,
     profile: {
-      relation: m.profile?.relation || ""
+      relation: m.profile?.relation || "",
+      phone: m.profile?.phone || "",
+      bio: m.profile?.bio || ""
     }
   };
 }
