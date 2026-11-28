@@ -40,7 +40,9 @@ const DEFAULT_ADMIN_MEMBER = {
   isCurrentlyStudying: false,
   currentSemester: null,
   profile: {
-    relation: "Admin"
+    relation: "Admin",
+    phone: "",
+    bio: ""
   }
 };
 
@@ -120,7 +122,7 @@ export function loginWithUsernamePassword({ username, password }) {
 }
 
 export async function registerFamilyMember(payload) {
-  const state = ensureState();
+  const freshState = await initApp();
   const check = validateRegistrationPayload(payload);
   if (!check.ok) {
     return { ok: false, error: check.error };
@@ -128,7 +130,7 @@ export async function registerFamilyMember(payload) {
 
   const { name, username, password, relation } = check.data;
 
-  if (isUsernameTaken(state.members, username)) {
+  if (isUsernameTaken(freshState.members, username)) {
     return { ok: false, error: "This username is already taken. Choose another one." };
   }
 
@@ -148,14 +150,16 @@ export async function registerFamilyMember(payload) {
     isCurrentlyStudying: false,
     currentSemester: null,
     profile: {
-      relation
+      relation,
+      phone: "",
+      bio: ""
     }
   };
 
-  state.members.push(newMember);
-  appState = saveState(state);
+  freshState.members.push(newMember);
+  appState = saveState(freshState);
 
-  const syncRes = await syncStateToCloud(state);
+  const syncRes = await syncStateToCloud(freshState);
   if (!syncRes?.ok) {
     return {
       ok: false,
@@ -194,7 +198,10 @@ export async function grantMemberAccess(targetMemberId, hasAccess = true, canEdi
   }
 
   appState = saveState(state);
-  await syncStateToCloud(state);
+  const syncRes = await syncStateToCloud(state);
+  if (!syncRes?.ok) {
+    return { ok: false, error: syncRes?.error || "Failed to sync access update." };
+  }
   return { ok: true, member: target };
 }
 
@@ -267,7 +274,12 @@ export async function updateMemberProfile(targetMemberId, updates = {}) {
   }
 
   if (allowedUpdates.profile && typeof allowedUpdates.profile === "object") {
-    target.profile = { ...target.profile, relation: allowedUpdates.profile.relation || target.profile?.relation || "" };
+    target.profile = {
+      ...target.profile,
+      relation: allowedUpdates.profile.relation ?? target.profile?.relation ?? "",
+      phone: allowedUpdates.profile.phone ?? target.profile?.phone ?? "",
+      bio: allowedUpdates.profile.bio ?? target.profile?.bio ?? ""
+    };
     delete allowedUpdates.profile;
   }
 
