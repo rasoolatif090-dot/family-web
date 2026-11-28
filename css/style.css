@@ -276,48 +276,38 @@ button.danger-btn:hover:not(:disabled) {
   box-shadow: 0 4px 12px rgba(27, 40, 54, 0.04);
 }
 
+.brand-wrap,
 .user-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.25rem 0.7rem 0.25rem 0.3rem;
-  border-radius: 999px;
-  background-color: var(--surface-input);
-  border: 1px solid var(--border);
   font-weight: 600;
-  font-size: 0.86rem;
+  font-size: 0.88rem;
   color: var(--ink);
-  max-width: 100%;
 }
 
-/* Lock ALL topbar / chip avatars so they never blow up */
-#current-user-banner img,
-.user-chip img,
-.nav-avatar,
-.topbar-avatar {
-  width: 28px !important;
-  height: 28px !important;
-  min-width: 28px !important;
-  min-height: 28px !important;
-  max-width: 28px !important;
-  max-height: 28px !important;
-  object-fit: cover !important;
-  border-radius: 50% !important;
-  flex-shrink: 0 !important;
-  display: inline-block;
+.topbar-avatar,
+.nav-avatar {
+  width: 30px;
+  height: 30px;
+  max-width: 30px;
+  max-height: 30px;
+  object-fit: cover;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
-.nav-avatar-fallback {
-  display: inline-grid !important;
-  place-items: center;
-  width: 28px !important;
-  height: 28px !important;
-  border-radius: 50% !important;
-  background-color: var(--primary);
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 0.8rem;
-  flex-shrink: 0 !important;
+.profile-thumb,
+.member-detail-avatar {
+  width: 68px;
+  height: 68px;
+  max-width: 68px;
+  max-height: 68px;
+  object-fit: cover;
+  border-radius: 50%;
+  margin-bottom: 0.5rem;
+  border: 2px solid var(--accent);
+  flex-shrink: 0;
 }
 
 #main-nav {
@@ -352,7 +342,6 @@ button.danger-btn:hover:not(:disabled) {
   flex-shrink: 0;
 }
 
-.theme-picker-select,
 select.theme-picker-select {
   display: inline-block !important;
   visibility: visible !important;
@@ -418,11 +407,15 @@ select.theme-picker-select {
 p,
 li,
 span,
-strong {
+strong,
+label {
   color: var(--ink);
 }
 
-small {
+small,
+.doc-meta,
+.member-meta,
+.muted-note {
   color: var(--muted);
 }
 
@@ -436,40 +429,36 @@ small {
   border: 1px solid var(--border);
 }
 
-/* Lock profile preview & member detail avatars */
 #profile-avatar-preview,
-#profile-avatar-placeholder,
-.member-detail-avatar,
-.profile-thumb {
-  width: 68px !important;
-  height: 68px !important;
-  min-width: 68px !important;
-  min-height: 68px !important;
-  max-width: 68px !important;
-  max-height: 68px !important;
-  border-radius: 50% !important;
-  object-fit: cover !important;
-  flex-shrink: 0 !important;
-  border: 2px solid var(--accent);
+#profile-avatar-placeholder {
+  width: 70px;
+  height: 70px;
+  max-width: 70px;
+  max-height: 70px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
 }
 
 #profile-avatar-placeholder {
-  display: inline-grid !important;
+  display: grid;
   place-items: center;
   background-color: var(--surface-hover);
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
-  text-align: center;
 }
 
-.member-detail-avatar {
-  margin-bottom: 0.5rem;
+#profile-avatar-placeholder[hidden],
+#profile-avatar-preview[hidden],
+#topbar-avatar[hidden] {
+  display: none !important;
 }
 
 .announcement-card,
 .member-row,
-.doc-row {
+.doc-row,
+.upload-field-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -495,11 +484,14 @@ small {
 }
 
 .announcement-card p {
-  margin: 0 0 0.3rem;
+  margin: 0.35rem 0 0;
 }
 
-.announcement-card small {
-  color: var(--muted);
+.announcement-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
 .member-actions,
@@ -507,6 +499,12 @@ small {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
+}
+
+.profile-summary-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
 }
 
 #member-profile-panel,
@@ -674,7 +672,8 @@ small {
   }
 
   .member-row,
-  .doc-row {
+  .doc-row,
+  .upload-field-row {
     flex-direction: column;
     align-items: stretch;
   }
