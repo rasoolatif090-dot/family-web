@@ -987,6 +987,7 @@
                 return;
               }
 
+              activeMyDocStage = inputEl.dataset.stageId || activeMyDocStage;
               renderUploadFieldsOnly();
               renderMyDocumentsTab();
             } catch (err) {
@@ -1091,26 +1092,81 @@
         }
       });
 
-      function renderMyDocumentsTab() {
-        currentUser = appMod.getCurrentUser() || currentUser;
-        const currentLevel = currentUser.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
-        const allowedTabs = EDUCATION_LEVELS.filter((l) => l.id === currentLevel);
-        activeMyDocStage = allowedTabs[0]?.id || currentLevel;
+      function getMemberStages() {
+        const stages = [];
+        const seen = new Set();
 
-        myDocsStageTabsEl.innerHTML = allowedTabs
+        const addStage = (id, label) => {
+          if (!id || seen.has(id)) return;
+          seen.add(id);
+          const levelObj = EDUCATION_LEVELS.find((l) => l.id === id);
+          stages.push({
+            id,
+            label: label || levelObj?.label || id
+          });
+        };
+
+        const selectedLevelId =
+          eduSelect.value || currentUser.educationLevel || EDUCATION_LEVELS[0]?.id || "primary";
+        const selectedLevel =
+          EDUCATION_LEVELS.find((l) => l.id === selectedLevelId) || EDUCATION_LEVELS[0];
+
+        // Selected level aur us se pehle wale sabhi education stages ke tabs
+        EDUCATION_LEVELS.filter((l) => l.rank <= selectedLevel.rank)
+          .sort((a, b) => a.rank - b.rank)
+          .forEach((lvl) => addStage(lvl.id, lvl.label));
+
+        // Jo documents pehle se kisi bhi stage mein upload ho chuke hain unke tabs bhi shamil
+        const allMyDocs = appMod.getDocumentsForTab("all", currentUser.id) || [];
+        allMyDocs.forEach((doc) => {
+          addStage(doc.stageId, getEducationLabel(doc.stageId));
+        });
+
+        return stages;
+      }
+
+      function renderMyDocumentsTab() {
+        currentUser =
+          (typeof appMod.getCurrentUser === "function" && appMod.getCurrentUser()) || currentUser;
+        const stages = getMemberStages();
+
+        if (!stages.length) {
+          myDocsStageTabsEl.innerHTML = "";
+          myDocsStageListEl.innerHTML =
+            "<p>Select an education level in My Profile &amp; Education to see stage tabs.</p>";
+          return;
+        }
+
+        if (!activeMyDocStage || !stages.some((s) => s.id === activeMyDocStage)) {
+          activeMyDocStage =
+            currentUser.educationLevel && stages.some((s) => s.id === currentUser.educationLevel)
+              ? currentUser.educationLevel
+              : stages[0].id;
+        }
+
+        myDocsStageTabsEl.innerHTML = stages
           .map(
-            (st) =>
-              `<button type="button" data-my-stage="${st.id}" class="active">${st.label}</button>`
+            (st) => `
+            <button
+              type="button"
+              data-my-stage="${st.id}"
+              class="${st.id === activeMyDocStage ? "active" : ""}"
+            >
+              ${st.label}
+            </button>
+          `
           )
           .join("");
 
-        const docs = appMod.getDocumentsForTab(activeMyDocStage, currentUser.id) || [];
-        if (!docs.length) {
+        const allMyDocs = appMod.getDocumentsForTab("all", currentUser.id) || [];
+        const stageDocs = allMyDocs.filter((d) => d.stageId === activeMyDocStage);
+
+        if (!stageDocs.length) {
           myDocsStageListEl.innerHTML = `<p>No documents uploaded for ${getEducationLabel(activeMyDocStage)} yet.</p>`;
           return;
         }
 
-        myDocsStageListEl.innerHTML = docs
+        myDocsStageListEl.innerHTML = stageDocs
           .map(
             (doc) => `
             <div class="doc-row">
@@ -1124,6 +1180,13 @@
           )
           .join("");
       }
+
+      myDocsStageTabsEl.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-my-stage]");
+        if (!btn) return;
+        activeMyDocStage = btn.dataset.myStage;
+        renderMyDocumentsTab();
+      });
 
       myDocsStageListEl.addEventListener("click", handleDocActionClick);
 
