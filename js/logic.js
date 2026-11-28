@@ -1,53 +1,56 @@
 export const PROTECTED_MEMBER_FIELDS = ["id", "role", "hasAccess", "username", "password"];
 
 export const EDUCATION_LEVELS = [
-  { id: "primary", label: "Class 5", rank: 1 },
-  { id: "matric_ssc", label: "Class 9–10 / Matric", rank: 2 },
-  { id: "inter_hsc", label: "Class 11 – 12 / Intermediate", rank: 3 },
-  { id: "bachelors", label: "Bachelor's (BS / BA / BSc / BBA / BE)", rank: 4 },
-  { id: "masters", label: "Master's (MS / MA / MSc / MBA)", rank: 5 }
+  { id: "primary", label: "Class 5 (Primary)", rank: 1 },
+  { id: "class_9", label: "Class 9", rank: 2 },
+  { id: "matric_ssc", label: "Class 10 / Matric", rank: 3 },
+  { id: "class_11", label: "Class 11 (1st Year)", rank: 4 },
+  { id: "inter_hsc", label: "Class 12 / Intermediate", rank: 5 },
+  { id: "bachelors", label: "Bachelor's (BS / BA / BSc / BBA / BE)", rank: 6 },
+  { id: "masters", label: "Master's (MS / MA / MSc / MBA)", rank: 7 }
 ];
 
 export const REQUIRED_DOCS_BY_STAGE = {
   primary: [
-    "Birth Certificate / B-Form",
-    "School Leaving Certificate (if applicable)"
+    "Five Class Pass Certificate",
+    "School Leaving Certificate",
+    "Character Certificate"
+  ],
+  class_9: [
+    "9th Marksheet",
+    "9th Result"
   ],
   matric_ssc: [
-    "Class 9 Registration Card",
-    "Admit Cards (Part-I & II)",
-    "Marks Sheets / Result Cards (Part-I & II)",
-    "SSC Pass Certificate / Sanad",
-    "Leaving / Character Certificate"
+    "9th Marksheet",
+    "9th Result",
+    "10th Marksheet",
+    "10th Pass Certificate",
+    "School Leaving Certificate",
+    "Character Certificate"
+  ],
+  class_11: [
+    "11th Marksheet",
+    "11th Result"
   ],
   inter_hsc: [
-    "College Admission Slip",
-    "HSC Enrolment / Registration Card",
-    "Admit Cards (Part-I & II)",
-    "HSC Marks Sheets (Part-I & II)",
-    "HSC Pass Certificate / Sanad",
-    "Domicile & PRC (Form-C)"
+    "11th Marksheet",
+    "11th Result",
+    "12th Marksheet",
+    "12th Pass Certificate",
+    "College / School Leaving Certificate"
   ],
   bachelors: [
-    "University Admission / Entry Test Slip",
-    "Enrollment / ID Card",
-    "Semester Transcripts",
-    "Provisional Certificate",
-    "Bachelor's Degree Certificate",
-    "Character / Leaving / Migration Certificate",
-    "HEC Attestation (if applicable)"
+    "Bachelor's Admission Letter",
+    "Current Semester Enrollment / Slip"
   ],
   masters: [
-    "Master's Admission / Test Record",
-    "Enrollment / ID Card",
-    "Semester Transcripts",
-    "Provisional Certificate",
-    "Master's Degree Certificate",
-    "Character / Leaving / Migration Certificate",
-    "HEC Attestation (if applicable)"
+    "Master's Admission Letter",
+    "Current Semester Enrollment / Slip",
+    "Master's Provisional / Degree Certificate"
   ]
 };
 
+// --- Auth, Registration & Roles ---
 export function findMemberByCredentials(members = [], { username = "", password = "" }) {
   const cleanUsername = String(username).trim().toLowerCase();
   const rawPassword = String(password);
@@ -112,6 +115,7 @@ export function canRemoveMember(currentUser, targetMember) {
   return true;
 }
 
+// --- Profile Editing ---
 export function canEditProfile(currentUser, targetMemberId) {
   if (!currentUser || !currentUser.hasAccess) return false;
   if (currentUser.role === "admin") return true;
@@ -137,6 +141,7 @@ export function filterAllowedProfileUpdates(currentUser, targetMemberId, updates
   return safeUpdates;
 }
 
+// --- Documents & Permissions ---
 export function canViewDocument(currentUser, doc) {
   return Boolean(currentUser && currentUser.hasAccess === true && doc);
 }
@@ -168,19 +173,14 @@ export function getDocumentActions(currentUser, doc) {
   return actions;
 }
 
-export function getRequiredDocumentsForMember(educationLevelId) {
-  const selectedLevel = EDUCATION_LEVELS.find((lvl) => lvl.id === educationLevelId);
-  if (!selectedLevel) return [];
-
-  return EDUCATION_LEVELS.filter((lvl) => lvl.rank <= selectedLevel.rank)
-    .sort((a, b) => a.rank - b.rank)
-    .flatMap((stage) =>
-      (REQUIRED_DOCS_BY_STAGE[stage.id] || []).map((docTitle) => ({
-        stageId: stage.id,
-        stageLabel: stage.label,
-        title: docTitle
-      }))
-    );
+// --- Education & Semester History ---
+function getOrdinalSuffix(num) {
+  const n = Number(num);
+  if (n % 100 >= 11 && n % 100 <= 13) return "th";
+  if (n % 10 === 1) return "st";
+  if (n % 10 === 2) return "nd";
+  if (n % 10 === 3) return "rd";
+  return "th";
 }
 
 export function getCompletedSemesterRequirements(currentSemester) {
@@ -191,15 +191,61 @@ export function getCompletedSemesterRequirements(currentSemester) {
 
   const completedSemesters = [];
   for (let s = 1; s < semNum; s += 1) {
+    const ord = `${s}${getOrdinalSuffix(s)}`;
     completedSemesters.push({
       semesterNumber: s,
-      label: `Semester ${s}`,
+      label: `Semester ${s} (${ord} Semester)`,
+      documentTitle: `${ord} Semester Marksheet`,
       requiredFields: ["result", "startDate", "endDate"]
     });
   }
   return completedSemesters;
 }
 
+export function getRequiredDocumentsForMember(educationLevelId, options = {}) {
+  const selectedLevel = EDUCATION_LEVELS.find((lvl) => lvl.id === educationLevelId);
+  if (!selectedLevel) return [];
+
+  const baseDocs = (REQUIRED_DOCS_BY_STAGE[selectedLevel.id] || []).map((docTitle) => ({
+    stageId: selectedLevel.id,
+    stageLabel: selectedLevel.label,
+    title: docTitle
+  }));
+
+  const isDegreeStage = selectedLevel.id === "bachelors" || selectedLevel.id === "masters";
+  const isStudying = Boolean(options.isCurrentlyStudying);
+  const currentSemester = Number(options.currentSemester);
+
+  if (isDegreeStage) {
+    if (isStudying && Number.isInteger(currentSemester) && currentSemester > 1) {
+      const prevSemDocs = getCompletedSemesterRequirements(currentSemester).map((sem) => ({
+        stageId: selectedLevel.id,
+        stageLabel: `${selectedLevel.label} — Current Semester ${currentSemester}`,
+        title: sem.documentTitle
+      }));
+      return [...baseDocs, ...prevSemDocs];
+    }
+
+    if (!isStudying) {
+      const degreeTitle =
+        selectedLevel.id === "bachelors"
+          ? "Bachelor's Final Transcript / Degree"
+          : "Master's Final Transcript / Degree";
+      return [
+        ...baseDocs,
+        {
+          stageId: selectedLevel.id,
+          stageLabel: selectedLevel.label,
+          title: degreeTitle
+        }
+      ];
+    }
+  }
+
+  return baseDocs;
+}
+
+// --- Gallery & Announcements ---
 export function canViewGallery(currentUser) {
   return Boolean(currentUser && currentUser.hasAccess === true);
 }
